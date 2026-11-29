@@ -1622,6 +1622,7 @@ document.addEventListener('click',async event=>{
  if(node.dataset.filterGroup){filters.group=node.dataset.filterGroup;location.hash='screener';}
  if(node.dataset.stock)showStock(node.dataset.stock,node.dataset.kind);
  const action=node.dataset.action;
+ if(action==='retry-page-load'){loadRouteData(route);return;}
  if(action==='force-page-refresh'){await forcePageRefresh(node);return;}
  if(action==='breadth-metric'){breadthMetric=node.dataset.metric;render();document.querySelector('.bm-details').open=true;return;}
  if(action==='breadth-range'){breadthRange=node.dataset.range;render();document.querySelector('.bm-details').open=true;return;}
@@ -1713,7 +1714,7 @@ document.addEventListener('pointermove',event=>{
 });
 document.addEventListener('pointerout',event=>{const svg=event.target.closest?.('[data-cot-chart]');if(svg&&!svg.contains(event.relatedTarget)){svg.querySelector('.cot-hover-line')?.setAttribute('opacity','0');updateCOTReadings(svg,-1);}});
 const dataETags=new Map();
-async function loadJSON(path,optional=false){const base=path.split('?')[0];const r=await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(12000)});if(!r.ok){if(optional)return {};throw Error('Could not load '+path);}const value=await r.json();dataETags.set(base,r.headers.get('etag')||r.headers.get('last-modified'));return value;}
+async function loadJSON(path,optional=false){const base=path.split('?')[0];const r=await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok){if(optional)return {};throw Error('Could not load '+path);}const value=await r.json();dataETags.set(base,r.headers.get('etag')||r.headers.get('last-modified'));return value;}
 let cotRefreshPromise=null,cotLastChecked=0;
 async function refreshPositioning(){
  if(!cotRefreshPromise){cotRefreshPromise=readPageDataset('cot','outputs/positioning.json',true).then(value=>{
@@ -1752,13 +1753,15 @@ function pageDatasetVersion(value){
  const stamp=value?.generatedAt||value?.generated_at||value?.fetchedAt||value?.[0]?.refreshedAt;
  const parsed=Date.parse(stamp);
  if(Number.isFinite(parsed))return parsed;
- const date=value?.snapshots?.at(-1)?.closeDate||value?.snapshots?.at(-1)?.date||value?.[0]?.date;
- return Date.parse(date)||0;
+ const date=value?.snapshots?.at(-1)?.closeDate||value?.snapshots?.at(-1)?.date||
+  (Array.isArray(value)?[value[0]?.date,value.at(-1)?.date].filter(Boolean).sort().at(-1):null);
+ const day=Date.parse(date);
+ return Number.isFinite(day)?day:0;
 }
-async function readPageDataset(key,path,refresh){
+async function readPageDataset(key,path,refresh,force=refresh){
  const source=publishedBreadthPath(key,path);
  const suffix=refresh?'?refresh='+Date.now():'';
- if(refresh&&typeof location!=='undefined'){
+ if(force&&typeof location!=='undefined'){
   const attempts=await Promise.allSettled([source,originNEL+path].map(url=>loadJSON(url+suffix)));
   const available=attempts.filter(result=>result.status==='fulfilled').map(result=>result.value);
   if(available.length)return available.sort((a,b)=>pageDatasetVersion(b)-pageDatasetVersion(a))[0];
@@ -1767,15 +1770,18 @@ async function readPageDataset(key,path,refresh){
  }
  try{return await loadJSON(source+suffix);}
  catch(error){
-  if(source===path)throw error;
-  return loadJSON(path+suffix);
+  if(typeof location==='undefined')throw error;
+  if(source!==path){
+   try{return await loadJSON(path+suffix);}catch{}
+  }
+  return loadJSON(originNEL+path+suffix);
  }
 }
 async function pageDatasetChanged(key,path){
  const source=publishedBreadthPath(key,path);
  const query='?check='+Math.floor(Date.now()/60000);
  const check=async target=>{
-  const response=await fetch(target+query,{method:'HEAD',cache:'no-cache'});
+  const response=await fetch(target+query,{method:'HEAD',cache:'no-cache',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error('Could not check '+target);
   const version=response.headers.get('etag')||response.headers.get('last-modified');
   return !version||version!==dataETags.get(target);
@@ -1787,9 +1793,9 @@ async function pageDatasetChanged(key,path){
  }
 }
 
-function loadPageDataset(key,refresh=false){
+function loadPageDataset(key,refresh=false,force=refresh){
  if(loadedPageData.has(key)&&!refresh)return Promise.resolve();
- if(!pendingPageData.has(key)){const [path,assign]=pageDataSpecs[key];pendingPageData.set(key,readPageDataset(key,path,refresh).then(value=>{const version=pageDatasetVersion(value);if(version&&version<(pageDatasetVersions.get(key)||0))return;pageDatasetVersions.set(key,version);assign(value);loadedPageData.add(key);if(key==='cot')cotLastChecked=Date.now();}).finally(()=>pendingPageData.delete(key)));}
+ if(!pendingPageData.has(key)){const [path,assign]=pageDataSpecs[key];pendingPageData.set(key,readPageDataset(key,path,refresh,force).then(value=>{const version=pageDatasetVersion(value);if(version&&pageDatasetVersions.has(key)&&version<pageDatasetVersions.get(key))return;pageDatasetVersions.set(key,version);assign(value);loadedPageData.add(key);if(key==='cot')cotLastChecked=Date.now();}).finally(()=>pendingPageData.delete(key)));}
  return pendingPageData.get(key);
 }
 let siteRefreshPromise=null,siteLastChecked=Date.now();
@@ -1807,8 +1813,8 @@ async function refreshSiteData(force=false){
   }
   await Promise.all((pageDataNeeds[page]||[]).map(async key=>{
    const [path]=pageDataSpecs[key];let update=force||!loadedPageData.has(key);
-   if(!update)update=await pageDatasetChanged(key,path);
-   if(update){await loadPageDataset(key,true);changed=true;}
+   if(!update){try{update=await pageDatasetChanged(key,path);}catch{update=true;}}
+   if(update){await loadPageDataset(key,true,force);changed=true;}
   }));
   siteLastChecked=Date.now();
   if(changed&&route===page)render();
@@ -1825,16 +1831,16 @@ let pageLoadRequest=0;
 async function loadRouteData(page){
  const request=++pageLoadRequest;
  $('#view').innerHTML='<p class="note" role="status">Loading '+escapeHTML(titles[page])+'…</p>';
- try{await Promise.all((pageDataNeeds[page]||[]).map(loadPageDataset));if(request===pageLoadRequest)render();}
- catch(error){if(request===pageLoadRequest)$('#view').innerHTML='<p class="alert">'+escapeHTML(error.message)+'</p><button onclick="location.reload()">Retry</button>';}
+ const stillHere=()=>request===pageLoadRequest&&route===page;
+ try{await Promise.all((pageDataNeeds[page]||[]).map(key=>loadPageDataset(key)));if(stillHere())render();}
+ catch(error){if(stillHere())$('#view').innerHTML='<p class="alert">'+escapeHTML(error.message)+'</p><button data-action="retry-page-load">Retry</button>';}
 }
 async function start(){
  try{
  const initial=location.hash.slice(1)||'debrief';
  const calendar=readPageDataset('calendar','outputs/workspace_calendar.json',false);
- const preload=Promise.all((pageDataNeeds[initial]||[]).map(key=>loadPageDataset(key))).catch(()=>{});
+ (pageDataNeeds[initial]||[]).forEach(key=>loadPageDataset(key).catch(()=>{}));
  db=await calendar;
- await preload;
  if(!db.snapshots?.length)throw Error('No saved stock snapshots available.');
  $('#session').innerHTML=db.snapshots.toReversed().map(s=>'<option value="'+s.date+'">'+(s.closeDate||s.date)+'</option>').join('');
  $('#session').addEventListener('change',render);render();
