@@ -33,7 +33,7 @@ const session = () => db.snapshots?.find(s=>s.date===$('#session').value) || db.
 const asof = () => session()?.closeDate || session()?.date;
 function closeSnapshots(){return [...new Map((db.snapshots||[]).map(snapshot=>[snapshot.closeDate||snapshot.date,{date:snapshot.closeDate||snapshot.date,id:snapshot.date}])).values()].sort((a,b)=>a.date.localeCompare(b.date));}
 function selectCloseDate(date){const dates=closeSnapshots(),selected=dates.filter(d=>d.date<=date).at(-1)||dates[0];if(selected){$('#session').value=selected.id;render();}}
-function closeCalendar(){const dates=closeSnapshots(),at=dates.findIndex(d=>d.date===asof());return '<div class="close-calendar calendar-controls"><input type="date" data-close-date aria-label="Close date" value="'+asof()+'" min="'+dates[0]?.date+'" max="'+dates.at(-1)?.date+'"><button type="button" data-action="close-prev" aria-label="Previous close" '+(at<=0?'disabled':'')+'>←</button><button type="button" data-action="close-next" aria-label="Next close" '+(at>=dates.length-1?'disabled':'')+'>→</button><button type="button" data-action="close-latest">Latest</button></div>';}
+function closeCalendar(){const dates=closeSnapshots(),at=dates.findIndex(d=>d.date===asof());return '<div class="close-calendar calendar-controls"><input type="date" data-close-date aria-label="Close date" value="'+asof()+'" min="'+dates[0]?.date+'" max="'+dates.at(-1)?.date+'"><button type="button" data-action="close-prev" aria-label="Previous close" '+(at<=0?'disabled':'')+'>←</button><button type="button" data-action="close-next" aria-label="Next close" '+(at>=dates.length-1?'disabled':'')+'>→</button></div>';}
 
 const breadthRows = () => breadth.filter(r=>r.date<=asof()).sort((a,b)=>b.date.localeCompare(a.date));
 const latestETF = payload => payload.snapshots?.filter(s=>s.date<=asof()).at(-1);
@@ -665,15 +665,19 @@ function arrangeBreadthDashboard(){
  const legend=document.createElement('p');legend.className='bm-board-legend';legend.textContent='Bar length: share of qualifying upside/downside moves. Brightness: historical rarity of each count. These are not percentages of all stocks.';board.append(legend);
  const unpin=document.createElement('button');unpin.dataset.bmUnpin='';unpin.textContent='Unpin';unpin.hidden=true;unpin.onclick=()=>{breadthPinned=-1;setBreadthHover(-1);};page.querySelector('[data-bm-date]').after(unpin);
  const freshness=document.createElement('small');freshness.className='bm-data-dates';freshness.textContent='Latest available · Breadth '+breadth.map(r=>r.date).sort().at(-1);page.querySelector('.bm-compact-header').after(freshness);
- const dates=breadth.map(r=>r.date).sort(),at=dates.indexOf(breadthHoverLatest.date);
+ const dates=[...new Set(breadth.map(r=>r.date))].sort();
  const controls=document.createElement('span');controls.className='bm-date-controls';
- controls.innerHTML='<button type="button" aria-label="Previous session"'+(at<=0?' disabled':'')+'>←</button>'+
-  '<button type="button" aria-label="Next session"'+(at>=dates.length-1?' disabled':'')+'>→</button><button type="button">Latest</button>';
+ controls.innerHTML='<button type="button" aria-label="Previous session">←</button>'+
+  '<button type="button" aria-label="Next session">→</button>';
+ const updateDateArrows=()=>{
+  const at=dates.indexOf(breadthHoverLatest.date);
+  controls.firstElementChild.disabled=at<=0;
+  controls.lastElementChild.disabled=at>=dates.length-1;
+ };
+ updateDateArrows();
  controls.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
-  breadthPinned=-1;
-  breadthDate=i===2?'':dates[at+(i===0?-1:1)];
-  render();
-  if(i===2){refreshSourceBreadth();checkSiteFreshness(true);}
+  const next=dates[dates.indexOf(breadthHoverLatest.date)+(i===0?-1:1)];
+  if(next)selectBreadthDate(next);
  });
  page.querySelector('[data-breadth-date]').parentElement.after(controls);
  document.onkeydown=event=>{if(event.key==='Escape'&&document.querySelector('.bm-workstation')){breadthPinned=-1;setBreadthHover(-1);}};
@@ -713,7 +717,8 @@ function arrangeBreadthDashboard(){
  const keyMeasures={up4:'Daily 4% moves',down4:'Daily 4% moves',up25q:'Quarterly 25%',down25q:'Quarterly 25%',up13d34:'34-session 13%',down13d34:'34-session 13%',up25m:'Monthly 25%',down25m:'Monthly 25%',up50m:'Monthly 50%',down50m:'Monthly 50%',ratio5:'5D ratio',ratio10:'10D ratio',t2108:'Above 40D',sp:'SPX'};
  page._selectReading=(date,key)=>{
  const reading=history.find(r=>r.date===date);if(!reading)return;
- breadthDate=date;breadthHoverLatest=reading;breadthPinned=-1;
+ breadthDate=date===dates.at(-1)?'':date;breadthHoverLatest=reading;breadthPinned=-1;
+ updateDateArrows();
  document.querySelector('[data-breadth-date]').value=date;
  show(keyMeasures[key]||breadthSelected);
  page._setWindow(breadthWindow);
@@ -781,7 +786,7 @@ function positioning(){
     return '<article id="cot-market-'+escapeHTML(m.code)+'" class="cot-row '+tone+'"><section class="cot-position"><header><div><h3>'+escapeHTML(m.name)+'</h3></div></header>'+(label?'<h4 class="'+tone+'">'+label+'</h4>':'')+participants.map(([k,l,c])=>meter(m,k,l,c)).join('')+'<div class="cot-actuals">'+participants.map(([k,l])=>'<span>'+l+' <b>'+signed(p[k]?.net,0)+'</b><small>'+signed(p[k]?.netPctOI)+'% OI</small></span>').join('')+'</div></section><section class="cot-visual"><div id="'+chartId+'" class="tv-chart cot-tv-chart" data-tv-symbol="'+escapeHTML(m.etf)+'" data-tv-interval="W"><span>Loading weekly chart…</span></div>'+cotSpark(m)+'</section></article>';
   };
   const dates=cotDates(),selected=cotDate||dates.at(-1),at=dates.indexOf(selected);
-  return '<div class="cot-controls" data-cot-controls><input type="date" aria-label="COT publication week" data-cot-date value="'+selected+'" min="'+dates[0]+'" max="'+dates.at(-1)+'"><button data-action="cot-prev" aria-label="Previous COT report" '+(at<=0?'disabled':'')+'>←</button><button data-action="cot-next" aria-label="Next COT report" '+(at>=dates.length-1?'disabled':'')+'>→</button><button data-action="cot-latest">Latest</button></div><div class="segments cot-lookbacks" data-cot-lookbacks aria-label="Positioning calculation lookback">'+['1y','3y','5y'].map(k=>'<button data-cot-window="'+k+'" aria-pressed="'+(cotWindow===k)+'" class="'+(cotWindow===k?'active':'')+'">'+k.toUpperCase()+'</button>').join('')+'</div><div class="cot-extreme-links cot-header-alerts" data-cot-alerts>'+watches.map(m=>{const c=cotCrowding(m.last);return '<button class="'+c.tone+'" data-cot-jump="'+escapeHTML(m.code)+'">'+escapeHTML(m.name)+' · '+c.label+'</button>';}).join('')+'</div>'+'<section class="cot-rows">'+markets.map(card).join('')+'</section>';
+  return '<div class="cot-controls" data-cot-controls><input type="date" aria-label="COT publication week" data-cot-date value="'+selected+'" min="'+dates[0]+'" max="'+dates.at(-1)+'"><button data-action="cot-prev" aria-label="Previous COT report" '+(at<=0?'disabled':'')+'>←</button><button data-action="cot-next" aria-label="Next COT report" '+(at>=dates.length-1?'disabled':'')+'>→</button></div><div class="segments cot-lookbacks" data-cot-lookbacks aria-label="Positioning calculation lookback">'+['1y','3y','5y'].map(k=>'<button data-cot-window="'+k+'" aria-pressed="'+(cotWindow===k)+'" class="'+(cotWindow===k?'active':'')+'">'+k.toUpperCase()+'</button>').join('')+'</div><div class="cot-extreme-links cot-header-alerts" data-cot-alerts>'+watches.map(m=>{const c=cotCrowding(m.last);return '<button class="'+c.tone+'" data-cot-jump="'+escapeHTML(m.code)+'">'+escapeHTML(m.name)+' · '+c.label+'</button>';}).join('')+'</div>'+'<section class="cot-rows">'+markets.map(card).join('')+'</section>';
 
 }
 function legacyPositioning(){
@@ -1085,20 +1090,21 @@ function scanCaption(){
 }
 
 function scanDates(){
-  return scanLatest?.history_dates||[];
+  const dates=scanLatest?.history_dates||[];
+  const live=scanLatest?.quotes?.session;
+  return live&&(!dates.length||live>dates.at(-1))?[...dates,live]:dates;
 }
 
 function scanDateControls(){
   const dates=scanDates();
   if(!dates.length)return '';
-  const index=scanArchiveDate?dates.indexOf(scanArchiveDate):dates.length;
-  const latest=[scanLatest.quotes?.session||'',dates.at(-1)].sort().at(-1);
+  const latest=dates.at(-1);
+  const index=dates.indexOf(scanArchiveDate||latest);
   return '<div class="scan-date-controls" aria-label="Liquid Leadership dates">'+
     '<button type="button" data-action="scan-earlier" aria-label="Previous saved date"'+(index<=0?' disabled':'')+'>‹</button>'+
     '<input type="date" data-scan-date aria-label="Saved Liquid Leadership close date" min="'+escapeHTML(dates[0])+
       '" max="'+escapeHTML(latest)+'" value="'+escapeHTML(scanArchiveDate||latest)+'">'+
-    '<button type="button" data-action="scan-later" aria-label="Next saved date"'+(scanArchiveDate&&index<dates.length-1?'':' disabled')+'>›</button>'+
-    '<button type="button" data-action="scan-latest"'+(scanArchiveDate?'':' class="active" aria-pressed="true"')+'>Latest</button></div>';
+    '<button type="button" data-action="scan-later" aria-label="Next saved date"'+(index>=dates.length-1?' disabled':'')+'>›</button></div>';
 }
 
 function scanViewControl(){
@@ -1253,9 +1259,9 @@ async function selectScanDate(date,force=false){
 
 document.addEventListener('change',event=>{
   if(!event.target.matches('[data-scan-date]'))return;
-  const dates=scanDates(), value=event.target.value;
-  const close=value<=dates.at(-1)?dates.findLast(date=>date<=value):null;
-  selectScanDate(close||'');
+  const dates=scanDates();
+  const date=dates.findLast(date=>date<=event.target.value)||dates[0];
+  selectScanDate(date===dates.at(-1)?'':date);
 });
 
 let scanHistoryCharts=[],scanHistoryObserver=null;
@@ -1521,7 +1527,14 @@ function render(){
   const menuButton=document.querySelector('#page-menu-button'),menu=document.querySelector('#page-menu-options');
   menuButton.querySelector('span').textContent=menu.querySelector('[data-page="'+route+'"]')?.textContent||titles[route];
   const closeMenu=()=>{menu.hidden=true;menuButton.setAttribute('aria-expanded','false');};closeMenu();
-  const options=[...menu.querySelectorAll('[data-page]')];options.forEach(button=>{button.classList.toggle('active',button.dataset.page===route);button.onclick=()=>{closeMenu();location.hash=button.dataset.page;menuButton.focus();};});
+  const options=[...menu.querySelectorAll('[data-page]')];options.forEach(button=>{button.classList.toggle('active',button.dataset.page===route);button.onclick=()=>{closeMenu();
+    if(button.dataset.page!==route){
+      $('#session').value=db.snapshots?.at(-1)?.date||'';
+      breadthDate='';breadthPinned=-1;cotDate='';
+      if(scanArchiveDate)selectScanDate('');
+      location.hash=button.dataset.page;
+    }
+    menuButton.focus();};});
   const openMenu=(focus=false)=>{menu.hidden=false;menuButton.setAttribute('aria-expanded','true');if(focus)(options.find(button=>button.dataset.page===route)||options[0]).focus();};
   menuButton.setAttribute('aria-controls','page-menu-options');
   menuButton.onclick=event=>menu.hidden?openMenu(event.detail===0):closeMenu();
@@ -1577,12 +1590,6 @@ function showStock(symbol,kind){
 }
 document.addEventListener('click',async event=>{
  const node=event.target.closest('button,[data-filter-group],[data-flow-group],[data-flow-index]');if(!node)return;
- if(node.dataset.action==='close-latest'){
-  const newest=closeSnapshots().at(-1);
-  if(newest)selectCloseDate(newest.date);
-  checkSiteFreshness(true);
-  return;
- }
  if(node.dataset.action==='close-prev'||node.dataset.action==='close-next'){
   const dates=closeSnapshots(),at=dates.findIndex(d=>d.date===asof());
   const next=dates[at+(node.dataset.action==='close-prev'?-1:1)];
@@ -1591,11 +1598,10 @@ document.addEventListener('click',async event=>{
  }
  if(node.dataset.cotWindow){cotWindow=node.dataset.cotWindow;render();return;}
  const cotAction=node.dataset.action;
- if(cotAction==='cot-latest'){cotDate='';render();checkSiteFreshness(true);return;}
  if(cotAction==='cot-prev'||cotAction==='cot-next'){
   const dates=cotDates(),current=cotDate||dates.at(-1),at=dates.findLastIndex(d=>d<=current);
   const next=dates[at+(cotAction==='cot-prev'?-1:1)];
-  if(next){cotDate=next;render();}
+  if(next){cotDate=next===dates.at(-1)?'':next;render();}
   return;
  }
  if(node.dataset.cotJump){document.getElementById('cot-market-'+node.dataset.cotJump)?.scrollIntoView({behavior:'smooth',block:'start'});return;}
@@ -1627,11 +1633,11 @@ document.addEventListener('click',async event=>{
  if(action==='breadth-metric'){breadthMetric=node.dataset.metric;render();document.querySelector('.bm-details').open=true;return;}
  if(action==='breadth-range'){breadthRange=node.dataset.range;render();document.querySelector('.bm-details').open=true;return;}
  if(action==='breadth-window'){const page=document.querySelector('.bm-console');if(page?._setWindow){page._setWindow(Number(node.dataset.window));}else{breadthPinned=-1;breadthWindow=Number(node.dataset.window);render();}return;}
- if(action==='scan-earlier'||action==='scan-later'||action==='scan-latest'){
-  const dates=scanDates(),index=scanArchiveDate?dates.indexOf(scanArchiveDate):dates.length;
-  const next=action==='scan-earlier'?dates[index-1]:dates[index+1];
-  if(action==='scan-latest')selectScanDate('');
-  else if(next)selectScanDate(next);
+ if(action==='scan-earlier'||action==='scan-later'){
+  const dates=scanDates(),latest=dates.at(-1);
+  const index=dates.indexOf(scanArchiveDate||latest);
+  const next=dates[index+(action==='scan-earlier'?-1:1)];
+  if(next)selectScanDate(next===latest?'':next);
   return;
  }
  if(action==='custom-scan-bucket'){
@@ -1663,10 +1669,16 @@ document.addEventListener('click',async event=>{
  if(action==='save-theme'&&selected){overrides[selected.symbol]={theme:$('#theme-edit').value,effective:session().date,source:'Local owner review'};if(store.set('themes',overrides)){$('#stock-dialog').close();render();}}
  if(node.classList.contains('dialog-close'))$('#stock-dialog').close();
 });
+function selectBreadthDate(value){
+ const latest=breadth.reduce((date,row)=>row.date>date?row.date:date,'');
+ breadthDate=value>=latest?'':value;
+ breadthPinned=-1;
+ render();
+}
 document.addEventListener('change',event=>{
  if(event.target.matches('[data-close-date]')){selectCloseDate(event.target.value);return;}
- if(event.target.matches('[data-cot-date]')){const dates=cotDates();cotDate=dates.filter(d=>d<=event.target.value).at(-1)||dates[0];render();return;}
- if(event.target.matches('[data-breadth-date]')){breadthPinned=-1;breadthDate=event.target.value;render();return;}
+ if(event.target.matches('[data-cot-date]')){const dates=cotDates();const date=dates.findLast(d=>d<=event.target.value)||dates[0];cotDate=date===dates.at(-1)?'':date;render();return;}
+ if(event.target.matches('[data-breadth-date]')){selectBreadthDate(event.target.value);return;}
  const key=event.target.dataset.filter;if(key){filters[key]=event.target.value;render();}
  const topDKey=event.target.dataset.topdFilter;if(topDKey){topDFilters[topDKey]=event.target.value;render();return;}
  const obcKey=event.target.dataset.obcFilter;if(obcKey){obcFilters[obcKey]=event.target.value;render();}
