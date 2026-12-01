@@ -323,9 +323,19 @@ def status(path=DB):
     with closing(connect(path)) as db:
         scans, watch = scan_snapshot(db)
         add_scan_metrics(db, metric_rows(scans, watch))
-        session = datetime.now(NY_TZ).date()
-        if not trading_day(session):
-            session = adjacent_session(session, -1)
         dates = [close for (close,) in db.execute("SELECT session FROM bucket_snapshots ORDER BY session")]
+        comparison = None
+        if watch and dates:
+            latest = dates[-1]
+            payload, = db.execute("SELECT payload FROM bucket_snapshots WHERE session=?", (latest,)).fetchone()
+            saved_buckets = {(row["ticker"], row["bucket"]) for row in json.loads(payload)}
+            live_buckets = {(row["ticker"], row["bucket"]) for row in watch}
+            close = max(row["close"] for row in watch)
+            # Keep the last close's migration visible until the watchlist moves.
+            # Premarket additions are measured against that close.
+            session = datetime.fromisoformat(close).date()
+            if close == latest and live_buckets != saved_buckets:
+                session = adjacent_session(session, 1)
+            comparison = bucket_comparison(db, watch, session)
         return {"scans": scans, "watch": watch, "history_dates": dates,
-                "bucket_comparison": bucket_comparison(db, watch, session)}
+                "bucket_comparison": comparison}
