@@ -1,4 +1,4 @@
-tradingview-screener>=3.0
+vendor/tradingview_screener-3.2.1-py3-none-any.whl
 pandas>=2.0
 yfinance>=0.2.66
 requests>=2.31
