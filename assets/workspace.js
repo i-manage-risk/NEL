@@ -32,8 +32,15 @@ const cotParticipant='all';const cotRanges={"5y":true};
 const session = () => db.snapshots?.find(s=>s.date===$('#session').value) || db.snapshots?.at(-1);
 const asof = () => session()?.closeDate || session()?.date;
 function closeSnapshots(){return [...new Map((db.snapshots||[]).map(snapshot=>[snapshot.closeDate||snapshot.date,{date:snapshot.closeDate||snapshot.date,id:snapshot.date}])).values()].sort((a,b)=>a.date.localeCompare(b.date));}
-function selectCloseDate(date){const dates=closeSnapshots(),selected=dates.filter(d=>d.date<=date).at(-1)||dates[0];if(selected){$('#session').value=selected.id;render();}}
-function closeCalendar(){const dates=closeSnapshots(),at=dates.findIndex(d=>d.date===asof());return '<div class="close-calendar calendar-controls"><input type="date" data-close-date aria-label="Close date" value="'+asof()+'" min="'+dates[0]?.date+'" max="'+dates.at(-1)?.date+'"><button type="button" data-action="close-prev" aria-label="Previous close" '+(at<=0?'disabled':'')+'>←</button><button type="button" data-action="close-next" aria-label="Next close" '+(at>=dates.length-1?'disabled':'')+'>→</button></div>';}
+function calendarDates(){
+ const dates=closeSnapshots();
+ if(['leadership','industries'].includes(route)&&flowQuotes?.date>dates.at(-1)?.date)
+  dates.push({date:flowQuotes.date,id:dates.at(-1).id});
+ return dates;
+}
+let flowHistorical=false;
+function selectCloseDate(date){const dates=calendarDates(),selected=dates.filter(d=>d.date<=date).at(-1)||dates[0];if(selected){flowHistorical=selected.date!==dates.at(-1).date;$('#session').value=selected.id;render();}}
+function closeCalendar(){const dates=calendarDates(),shown=flowLiveView()?dates.at(-1)?.date:asof(),at=dates.findIndex(d=>d.date===shown);return '<div class="close-calendar calendar-controls"><input type="date" data-close-date aria-label="Close date" value="'+shown+'" min="'+dates[0]?.date+'" max="'+dates.at(-1)?.date+'"><button type="button" data-action="close-prev" aria-label="Previous close" '+(at<=0?'disabled':'')+'>←</button><button type="button" data-action="close-next" aria-label="Next close" '+(at>=dates.length-1?'disabled':'')+'>→</button></div>';}
 
 const breadthRows = () => breadth.filter(r=>r.date<=asof()).sort((a,b)=>b.date.localeCompare(a.date));
 const latestETF = payload => payload.snapshots?.filter(s=>s.date<=asof()).at(-1);
@@ -510,12 +517,49 @@ function mountIndexInspection(){
 }
 let flowOverviewViews={market:'charts',segments:'table',equal_weight:'table',sectors:'table',industries:'table'},flowCategoryOrders={},flowCategoryOrderDate=null;
 let flowOverviewState=null,flowOverviewSort={market:'default',segments:'default',equal_weight:'default',sectors:'default',industries:'default'};
+let flowQuotes=null,flowQuoteRequest=null,flowQuoteAttempt=0;
+function flowLiveView(){
+ return !flowHistorical&&['leadership','industries'].includes(route)&&asof()===closeSnapshots().at(-1)?.date;
+}
+function refreshFlowQuotes(force=false){
+ if(!flowLiveView()||!flowMarket.series?.RSP||document.hidden)return;
+ if(flowQuoteRequest)return flowQuoteRequest;
+ if(!force&&Date.now()-flowQuoteAttempt<60000)return;
+ flowQuoteAttempt=Date.now();
+ const symbols=Object.keys(flowMarket.series);
+ flowQuoteRequest=(async()=>{
+  const response=await fetch('https://scanner.tradingview.com/america/scan',{method:'POST',
+   body:JSON.stringify({filter:[{left:'name',operation:'in_range',right:symbols},{left:'exchange',operation:'in_range',right:['AMEX','NASDAQ','NYSE','CBOE']}],columns:['name','time','open','high','low','close','volume','change','Perf.1M'],range:[0,symbols.length*2]}),signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error('ETF quotes unavailable');
+  const rows={};
+  for(const {d:[symbol,time,open,high,low,close,volume,day,month]} of (await response.json()).data){
+   if(!symbols.includes(symbol)||![time,open,high,low,close].every(v=>finite(v)&&v>0))continue;
+   const bar=scanClock(new Date(time*1000));
+   rows[symbol]={date:bar.year+'-'+bar.month+'-'+bar.day,open,high,low,close,volume,day,month};
+  }
+  if(!rows.RSP)throw Error('RSP quote unavailable');
+  flowQuotes={rows,date:rows.RSP.date,checked:new Date().toISOString()};
+  if(flowLiveView())render();
+ })().finally(()=>{flowQuoteRequest=null;});
+ return flowQuoteRequest;
+}
+setInterval(()=>refreshFlowQuotes()?.catch(()=>{}),60000);
 function flowMarketOverview(){
  if(!flowMarket.series?.RSP)return '<p class="empty">Market overview data is not available. Run the daily market-data refresh.</p>';
- const dates=flowMarket.series.RSP.history.filter(r=>r.date<=asof()),date=dates.at(-1)?.date;if(!date)return '<p>No completed session available.</p>';
- const metric=(symbol)=>{const source=flowMarket.series[symbol],history=(source?.history||[]).filter(r=>r.date<=date),last=history.at(-1),prior=history.at(-2);if(!last||last.date!==date)return {symbol,name:source?.name||symbol,available:false};
+ const live=flowLiveView();
+ if(live)refreshFlowQuotes()?.catch(()=>{});
+ const dates=flowMarket.series.RSP.history.filter(r=>live||r.date<=asof());
+ const overlay=live&&flowQuotes&&flowQuotes.date>=dates.at(-1)?.date?flowQuotes:null;
+ const date=overlay?.date||dates.at(-1)?.date;if(!date)return '<p>No completed session available.</p>';
+ const metric=(symbol)=>{const source=flowMarket.series[symbol],history=(source?.history||[]).filter(r=>r.date<=date);
+ const quote=overlay?.rows[symbol];
+ if(quote?.date===date){
+  if(history.at(-1)?.date===date)history.pop();
+  history.push({...quote,extension:source?.history.at(-1)?.extension,oscillator:source?.history.at(-1)?.oscillator});
+ }
+ const last=history.at(-1),prior=history.at(-2);if(!last||last.date!==date)return {symbol,name:source?.name||symbol,available:false};
  const back=history.at(-22),month=back?100*(last.close/back.close-1):null,day=prior?100*(last.close/prior.close-1):null,intraday=100*(last.close/last.open-1),offHigh=100*(last.close/Math.max(...history.slice(-252).map(r=>r.high))-1);
- return {...last,symbol,name:source.name,available:true,history,month,day,intraday,offHigh,historyStart:source.history_start};};
+ return {...last,symbol,name:source.name,available:true,history,month:last.month??month,day:last.day??day,intraday,offHigh,historyStart:source.history_start};};
  const benchmark=metric('RSP'),metrics=Object.fromEntries(Object.keys(flowMarket.series).map(symbol=>[symbol,metric(symbol)]));
  Object.values(metrics).forEach(m=>{if(!m.available)return;m.relative=finite(m.month)&&finite(benchmark.month)?100*((1+m.month/100)/(1+benchmark.month/100)-1):null;
  const rspByDate=new Map(benchmark.history.map(r=>[r.date,r.close]));let wins=0,total=0;const h=m.history;for(let i=Math.max(1,h.length-21);i<h.length;i++){const prev=h[i-1],now=h[i],rspPrev=rspByDate.get(prev.date),rspNow=rspByDate.get(now.date);if(rspPrev&&rspNow){total++;if(now.close/prev.close>rspNow/rspPrev)wins++;}}m.rsDays=total?100*wins/total:null;});
@@ -553,7 +597,7 @@ function flowMarketOverview(){
   return '<section class="market-comparison market-comparison-'+key+'" data-flow-category-section="'+key+'">'+header+'<div class="market-chart-grid flow-category-charts">'+rows.map(m=>chartCard(m,key)).join('')+'</div></section>';
  }
  return '<section class="market-comparison market-comparison-'+key+'" data-flow-category-section="'+key+'">'+header+'<div class="market-table-scroll"><table><thead><tr><th>ETF / market</th>'+columns.map(([label,k])=>'<th>'+(['priceSpark','rsSpark'].includes(k)?label:'<button data-market-sort="'+k+'" data-market-category="'+key+'">'+label+(sort===k?' ↓':'')+'</button>')+'</th>').join('')+'</tr></thead><tbody>'+rows.map(m=>'<tr><td><button data-market-detail="'+m.symbol+'" data-market-category="'+key+'"><b>'+m.symbol+'</b><span>'+escapeHTML(m.name)+'</span></button></td>'+columns.map(([,k])=>{if(k==='priceSpark'||k==='rsSpark')return '<td data-sort-value="'+(finite(k==='priceSpark'?m.month:m.relative)?(k==='priceSpark'?m.month:m.relative):'')+'">'+spark((m.history||[]).slice(-22).map(r=>k==='priceSpark'?r.close:rspMap.get(r.date)?r.close/rspMap.get(r.date):null),k==='rsSpark')+'</td>';const v=m[k];if(k==='oscillator')return '<td><div class="market-table-atr"><b class="'+returnTone(v)+'">'+(finite(v)?signed(v,2):'—')+'</b><div><em></em><i style="left:'+(finite(v)?50+50*v:50)+'%;background:'+(v<0?'#ff3266':'#85d65d')+'"></i></div><small>'+(finite(m.extension)?signed(m.extension,2)+'×':'—')+'</small></div></td>';const scoring=['rsMonth','thrust'].includes(k),positive=scoring?v>=50:v>=0,alpha=finite(v)?Math.min(.3,.04+(scoring?Math.abs(v-50)/200:Math.abs(v)/50)):0;return '<td style="color:'+(positive?'#85d65d':'#ff3266')+';background:rgba('+(positive?'133,214,93,':'255,50,102,')+alpha+')">'+(finite(v)?(scoring?fmt(v,0)+'%':value(v)):'—')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div></section>';};
- return '<div class="market-flow"><div class="market-comparison-grid">'+(route==='industries'?groupTable('industries','Industry ETFs'):groupTable('market','Indexes')+groupTable('segments','Market segments')+groupTable('equal_weight','Equal-weight sectors')+groupTable('sectors','SPDR sectors'))+'</div></div>';
+ return '<div class="market-flow"><small>'+(overlay?'Delayed ETF quotes · '+date+' · checked '+escapeHTML(new Date(overlay.checked).toLocaleTimeString())+' · ATR from saved closes':'Saved close · '+date)+'</small><div class="market-comparison-grid">'+(route==='industries'?groupTable('industries','Industry ETFs'):groupTable('market','Indexes')+groupTable('segments','Market segments')+groupTable('equal_weight','Equal-weight sectors')+groupTable('sectors','SPDR sectors'))+'</div></div>';
 }
 let flowDailyCharts=[],flowLightweightPromise,flowChartObserver=null,flowChartGeneration=0;
 function disposeFlowOverviewCharts(){flowChartGeneration++;flowChartObserver?.disconnect();flowChartObserver=null;flowDailyCharts.forEach(({chart,observer})=>{observer.disconnect();chart.remove();});flowDailyCharts=[];}
@@ -1462,7 +1506,7 @@ function pageRefreshInstant(){
     return latestRefreshInstant(savedBreadth[0]?.refreshedAt,
       directBreadth[0]?.date>newest?directBreadthRefreshedAt:null);
   }
-  if(route==='leadership'||route==='industries')return latestRefreshInstant(flowMarket.generated_at);
+  if(route==='leadership'||route==='industries')return latestRefreshInstant(flowLiveView()&&flowQuotes?.checked||flowMarket.generated_at);
   if(route==='positioning')return latestRefreshInstant(cot.fetchedAt);
   if(route==='screener'||route==='method')return latestRefreshInstant(db.generatedAt);
   if(route==='scans'){
@@ -1511,6 +1555,7 @@ async function forcePageRefresh(button){
     }else{
       if(route==='environment')refreshSourceBreadth();
       await refreshSiteData(true);
+      if(flowLiveView())await refreshFlowQuotes(true);
     }
     status.textContent=pageRefreshInstant()>before?'Updated.':'Checked. No newer data available.';
   }catch{
@@ -1530,7 +1575,7 @@ function render(){
   const options=[...menu.querySelectorAll('[data-page]')];options.forEach(button=>{button.classList.toggle('active',button.dataset.page===route);button.onclick=()=>{closeMenu();
     if(button.dataset.page!==route){
       $('#session').value=db.snapshots?.at(-1)?.date||'';
-      breadthDate='';breadthPinned=-1;cotDate='';
+      breadthDate='';breadthPinned=-1;cotDate='';flowHistorical=false;
       if(scanArchiveDate)selectScanDate('');
       location.hash=button.dataset.page;
     }
@@ -1591,7 +1636,7 @@ function showStock(symbol,kind){
 document.addEventListener('click',async event=>{
  const node=event.target.closest('button,[data-filter-group],[data-flow-group],[data-flow-index]');if(!node)return;
  if(node.dataset.action==='close-prev'||node.dataset.action==='close-next'){
-  const dates=closeSnapshots(),at=dates.findIndex(d=>d.date===asof());
+  const dates=calendarDates(),at=flowLiveView()?dates.length-1:dates.findIndex(d=>d.date===asof());
   const next=dates[at+(node.dataset.action==='close-prev'?-1:1)];
   if(next)selectCloseDate(next.date);
   return;
