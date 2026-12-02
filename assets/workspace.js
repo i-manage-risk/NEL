@@ -515,7 +515,7 @@ function mountIndexInspection(){
  svg.addEventListener('pointermove',event=>{if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=0;inspect(event);});},{passive:true});svg.addEventListener('click',()=>{pinned=Number(svg.dataset.index??-1);});svg.addEventListener('pointerleave',()=>{cancelAnimationFrame(frame);frame=0;overlay.hidden=true;update(pinned);});
  const size=()=>{const box=svg.getBoundingClientRect();svg.querySelectorAll('text').forEach(text=>{text.style.transformBox='fill-box';text.style.transformOrigin='center';text.style.transform='scale('+1000/box.width+','+380/box.height+')';});};requestAnimationFrame(size);update(-1);
 }
-let flowOverviewViews={market:'charts',segments:'table',equal_weight:'table',sectors:'table',industries:'table'},flowCategoryOrders={},flowCategoryOrderDate=null;
+let flowOverviewViews={market:'table',segments:'table',equal_weight:'table',sectors:'table',industries:'table'},flowCategoryOrders={},flowCategoryOrderDate=null;
 let flowOverviewState=null,flowOverviewSort={market:'default',segments:'default',equal_weight:'default',sectors:'default',industries:'default'};
 let flowQuotes=null,flowQuoteRequest=null,flowQuoteAttempt=0;
 function flowLiveView(){
