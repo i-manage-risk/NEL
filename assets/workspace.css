@@ -263,10 +263,10 @@ html:has(body.flow-page){overflow:auto}body.flow-page{height:auto;min-height:100
 .screener-page .workspace-top,.screener-page #freshness,.screener-page .research-menu,.screener-page footer{display:none!important}
 .screener-page .workspace-main{max-width:2500px;padding:14px 24px}
 .screener-page .screener-tabs{margin-bottom:10px}.screener-page .screen-method{margin:0 0 12px;padding:0;border:0}.screener-page .screen-method summary{font-size:11px}.screener-page .screen-method p{max-width:850px;margin:8px 0;color:var(--muted);font-size:12px}
-.screener-page .kk-filters{display:grid;grid-template-columns:1.3fr 1.3fr repeat(3,1fr);gap:12px;padding:16px;border:1px solid var(--line);border-radius:7px;background:#202020}
-.screener-page .kk-filters input,.screener-page .kk-filters select{height:38px;border-radius:5px;background:#242424;font-size:13px}.screener-page .filter-toggle-row{grid-column:1/-1;margin-top:0;padding-top:12px;border-top:1px solid var(--line)}
+:is(.screener-page,.scans-page) .kk-filters{display:grid;grid-template-columns:1.3fr 1.3fr repeat(3,1fr);gap:12px;padding:16px;border:1px solid var(--line);border-radius:7px;background:#202020}
+:is(.screener-page,.scans-page) .kk-filters input,:is(.screener-page,.scans-page) .kk-filters select{height:38px;border-radius:5px;background:#242424;font-size:13px}:is(.screener-page,.scans-page) .filter-toggle-row{grid-column:1/-1;margin-top:0;padding-top:12px;border-top:1px solid var(--line)}
 .screener-page .kk-table{border-radius:7px}.screener-page .kk-table th{padding:11px 12px}.screener-page .kk-table td{padding:11px 12px}.screener-page .chart-card,.screener-page .tv-chart{background:#202020}.screener-page .chart-card-head{padding:12px}
-@media(max-width:1000px){.screener-page .kk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.screener-page .workspace-main{padding:12px}.screener-page .kk-filters{grid-template-columns:1fr}}
+@media(max-width:1000px){:is(.screener-page,.scans-page) .kk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.screener-page .workspace-main{padding:12px}:is(.screener-page,.scans-page) .kk-filters{grid-template-columns:1fr}}
 
 /* Screener controls share the page header; methodology stays directly beneath it. */
 .screener-page #header-date-controls{flex:1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-width:0}
@@ -323,13 +323,13 @@ html:has(body.flow-page){overflow:auto}body.flow-page{height:auto;min-height:100
  .workspace .screener-header-controls .view-switch{width:auto;gap:0}
  .workspace .screener-header-controls .primary{white-space:nowrap;font-size:11px;padding:6px 9px}
  .workspace .screener-header-controls .segments button{min-height:40px}
- .screener-page .kk-filters,.screener-page .topd-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:12px 10px;min-width:0}
- .screener-page .filters label{min-width:0;max-width:100%;font-size:11px}
- .screener-page .filters label:first-child{grid-column:1/-1}
- .screener-page .filters input,.screener-page .filters select{min-width:0;width:100%;max-width:100%;height:44px;font-size:16px;padding:8px}
- .screener-page .filter-toggle-row{min-width:0;width:100%;align-items:stretch}
- .screener-page .filter-toggle-row .segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:6px}
- .screener-page .filter-toggle-row button{white-space:normal;min-width:0;min-height:44px;line-height:1.3;font-size:11px;padding:7px}
+ :is(.screener-page,.scans-page) .kk-filters,.screener-page .topd-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:12px 10px;min-width:0}
+ :is(.screener-page,.scans-page) .filters label{min-width:0;max-width:100%;font-size:11px}
+ :is(.screener-page,.scans-page) .filters label:first-child{grid-column:1/-1}
+ :is(.screener-page,.scans-page) .filters input,:is(.screener-page,.scans-page) .filters select{min-width:0;width:100%;max-width:100%;height:44px;font-size:16px;padding:8px}
+ :is(.screener-page,.scans-page) .filter-toggle-row{min-width:0;width:100%;align-items:stretch}
+ :is(.screener-page,.scans-page) .filter-toggle-row .segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:6px}
+ :is(.screener-page,.scans-page) .filter-toggle-row button{white-space:normal;min-width:0;min-height:44px;line-height:1.3;font-size:11px;padding:7px}
  .screener-page .kk-table{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
  .screener-page .kk-table table,.screener-page .topd-table table{min-width:950px!important}
  .screener-page .kk-table th{font-size:10px;min-height:44px}

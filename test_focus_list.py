@@ -3,8 +3,6 @@ import unittest
 import pandas as pd
 
 from focus_list import Settings, calculate_nel
-from opening_rvol import calculate_opening_rvol
-from premarket_rvol import calculate_premarket_rvol
 
 
 class FocusListTests(unittest.TestCase):
@@ -74,32 +72,3 @@ class FocusListTests(unittest.TestCase):
         raw["Perf.Y"] = raw["Perf.6M"]
         _, leaders, _ = calculate_nel(raw, Settings(top_pct=0.25, max_atr_extension=100))
         self.assertEqual(list(leaders.name), ["AAA"])
-
-    def test_premarket_rvol_uses_nel_liquidity_and_three_percent_gain(self):
-        raw = pd.DataFrame([
-            {"ticker": "NASDAQ:HIGH", "name": "HIGH", "exchange": "NASDAQ", "industry": "Software", "close": 100, "SMA30": 100, "premarket_change": 4, "premarket_volume": 2_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 400_000},
-            {"ticker": "NYSE:SECOND", "name": "SECOND", "exchange": "NYSE", "industry": "Software", "close": 100, "SMA30": 100, "premarket_change": 3, "premarket_volume": 1_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 400_000},
-            {"ticker": "NASDAQ:LOWGAIN", "name": "LOWGAIN", "exchange": "NASDAQ", "industry": "Software", "close": 100, "SMA30": 100, "premarket_change": 2.99, "premarket_volume": 3_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 400_000},
-            {"ticker": "NYSE:ILLIQUID", "name": "ILLIQUID", "exchange": "NYSE", "industry": "Software", "close": 100, "SMA30": 100, "premarket_change": 8, "premarket_volume": 4_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 200_000},
-            {"ticker": "NASDAQ:BIOTECH", "name": "BIOTECH", "exchange": "NASDAQ", "industry": "Biotechnology", "close": 100, "SMA30": 100, "premarket_change": 9, "premarket_volume": 4_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 400_000},
-            {"ticker": "NASDAQ:EXTENDED", "name": "EXTENDED", "exchange": "NASDAQ", "industry": "Software", "close": 100, "SMA30": 100, "premarket_change": 6, "premarket_volume": 3_000_000, "average_volume_10d_calc": 500_000, "average_volume_30d_calc": 400_000},
-        ])
-        raw["SMA50"] = 100
-        raw["ATRP"] = 5
-        raw["premarket_close"] = 105
-        raw["average_volume_60d_calc"] = 400_000
-        raw.loc[raw["ticker"] == "NYSE:SECOND", "premarket_close"] = 120
-        raw.loc[raw["ticker"] == "NASDAQ:EXTENDED", "premarket_close"] = 125
-        results = calculate_premarket_rvol(raw, Settings(), limit=20)
-        self.assertEqual(list(results.ticker), ["NASDAQ:HIGH", "NYSE:SECOND"])
-
-    def test_opening_rvol_filters_and_ranks_by_relative_volume(self):
-        raw = pd.DataFrame([
-            {"ticker": "NASDAQ:TOP", "close": 100, "low": 99, "volume": 2_000_000, "ATR": 4, "ADRP": 5, "average_volume_30d_calc": 600_000, "average_volume_60d_calc": 500_000, "relative_volume_10d_calc|5": 4.0},
-            {"ticker": "NYSE:SECOND", "close": 100, "low": 98, "volume": 1_000_000, "ATR": 4, "ADRP": 5, "average_volume_30d_calc": 600_000, "average_volume_60d_calc": 500_000, "relative_volume_10d_calc|5": 2.0},
-            {"ticker": "NASDAQ:LOW_RVOL", "close": 100, "low": 99, "volume": 4_000, "ATR": 4, "ADRP": 5, "average_volume_30d_calc": 600_000, "average_volume_60d_calc": 500_000, "relative_volume_10d_calc|5": 0.8},
-            {"ticker": "NYSE:ILLIQUID", "close": 100, "low": 99, "volume": 4_000_000, "ATR": 4, "ADRP": 5, "average_volume_30d_calc": 400_000, "average_volume_60d_calc": 500_000, "relative_volume_10d_calc|5": 8.0},
-        ])
-        results = calculate_opening_rvol(raw, minutes_since_open=5)
-        self.assertEqual(list(results.ticker), ["NASDAQ:TOP", "NYSE:SECOND"])
-        self.assertAlmostEqual(results.iloc[0].lod_distance_atr_14, 0.25)

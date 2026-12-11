@@ -7,7 +7,7 @@ const menu={hidden:true,querySelectorAll:()=>items};
 const button={attributes:{},setAttribute(k,v){this.attributes[k]=v},focus(){focuses++}};
 const wrapper={contains:target=>items.includes(target)||target===button};
 const location={hash:'#screener'};
-vm.runInNewContext(code,{menu,menuButton:button,route:'screener',location,document:{activeElement:button,querySelector:()=>wrapper}});
+vm.runInNewContext(code,{db:{snapshots:[]},$:()=>({}),scanArchiveDate:'',menu,menuButton:button,route:'screener',location,document:{activeElement:button,querySelector:()=>wrapper}});
 button.onclick({detail:1});assert.equal(menu.hidden,false);assert.equal(focuses,0);
 // Touch browsers can emit null relatedTarget before the item's click.
 wrapper.onfocusout({relatedTarget:null,currentTarget:wrapper});assert.equal(menu.hidden,false);

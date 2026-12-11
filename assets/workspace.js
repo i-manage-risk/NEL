@@ -895,8 +895,6 @@ function filteredKKStocks(){
     return (kkSort.direction==='asc'?1:-1)*compared || a.symbol.localeCompare(b.symbol);
   });
 }
-function selectFilter(key,label,options){return '<label>'+label+'<select data-filter="'+key+'">'+options.map(([v,t])=>'<option value="'+escapeHTML(v)+'" '+(filters[key]===v?'selected':'')+'>'+escapeHTML(t)+'</option>').join('')+'</select></label>';}
-function kkToggle(label,key){return '<button data-action="kk-toggle" data-toggle="'+key+'" class="'+(filters[key]?'active':'')+'">'+label+'</button>';}
 function screenerDisplayControl(){return '<div class="view-switch"><span class="horizon-label">View</span><div class="segments"><button data-action="screener-view" data-view="list" class="'+(screenerDisplay==='list'?'active':'')+'">List</button><button data-action="screener-view" data-view="charts" class="'+(screenerDisplay==='charts'?'active':'')+'">Charts</button></div></div>';}
 function chartStats(row,kind){
   if(kind==='topd')return '<span>'+escapeHTML(row.character)+'</span><span>20D run <b class="positive">'+pct(row.best20d)+'</b></span><span>EXT <b class="'+extensionTone(row.extension)+'">'+fmt(row.extension,2)+'×</b></span>';
@@ -959,8 +957,19 @@ function mountTradingViewCharts(){
   tvObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){mount(entry.target);tvObserver.unobserve(entry.target);}}),{rootMargin:'360px 0px'});
   nodes.forEach(node=>tvObserver.observe(node));
 }
-function sharedScreenFilters(groups){
-  return '<div class="filters kk-filters"><label>Search<input data-filter="search" placeholder="Ticker or theme" value="'+escapeHTML(filters.search)+'"></label>'+selectFilter('group','Theme / industry',[['','All themes / industries'],...groups.map(g=>[g,g])])+'<label>Minimum ADR %<input data-filter="adr" type="number" min="0" step=".1" value="'+filters.adr+'"></label><label>Maximum extension ×<input data-filter="extension" type="number" step=".1" value="'+filters.extension+'" placeholder="No limit"></label><label>Minimum avg $ vol · $M<input data-filter="dollarVolume" type="number" min="0" step="10" value="'+filters.dollarVolume+'" placeholder="No minimum"></label><div class="filter-toggle-row"><span class="horizon-label">Trend & structure</span><div class="segments">'+kkToggle('> 9D EMA','above9d')+kkToggle('> 9W EMA','above9w')+kkToggle('> 9M EMA','above9m')+kkToggle('Liquid · $100M+ / 1M shares+','liquid')+kkToggle('Superliquid · $500M+','superLiquid')+kkToggle('Tight','tight')+'</div></div></div>';
+function sharedScreenFilters(groups,state=filters,field='filter',action='kk-toggle'){
+  const numberInput=(key,label,step,placeholder,min='')=>'<label>'+label+'<input data-'+field+'="'+key+'" type="number" step="'+step+'"'+min+' value="'+escapeHTML(state[key])+'" placeholder="'+placeholder+'"></label>';
+  const options=[['','All themes / industries'],...groups.map(group=>[group,group])];
+  const toggles=[['above9d','> 9D EMA'],['above9w','> 9W EMA'],['above9m','> 9M EMA'],
+    ['liquid','Liquid · $100M+ / 1M shares+'],['superLiquid','Superliquid · $500M+'],['tight','Tight']];
+  return '<div class="filters kk-filters"><label>Search<input data-'+field+'="search" placeholder="Ticker or theme" value="'+escapeHTML(state.search)+'"></label>'+
+    '<label>Theme / industry<select data-'+field+'="group">'+options.map(([value,label])=>'<option value="'+escapeHTML(value)+'"'+(state.group===value?' selected':'')+'>'+escapeHTML(label)+'</option>').join('')+'</select></label>'+
+    numberInput('adr','Minimum ADR %','.1','No minimum',' min="0"')+
+    numberInput('extension','Maximum extension ×','.1','No limit')+
+    numberInput('dollarVolume','Minimum avg $ vol · $M','10','No minimum',' min="0"')+
+    '<div class="filter-toggle-row"><span class="horizon-label">Trend & structure</span><div class="segments">'+
+    toggles.map(([key,label])=>'<button data-action="'+action+'" data-toggle="'+key+'" aria-pressed="'+Boolean(state[key])+'" class="'+(state[key]?'active':'')+'">'+label+'</button>').join('')+
+    '</div></div></div>';
 }
 function obcSelectFilter(key,label,options){return '<label>'+label+'<select data-obc-filter="'+key+'">'+options.map(([v,t])=>'<option value="'+escapeHTML(v)+'" '+(obcFilters[key]===v?'selected':'')+'>'+escapeHTML(t)+'</option>').join('')+'</select></label>';}
 function obcToggle(label,key){return '<button data-action="obc-toggle" data-toggle="'+key+'" class="'+(obcFilters[key]?'active':'')+'">'+label+'</button>';}
@@ -1051,6 +1060,7 @@ const scanReturns=[
 let scanData=null, scanLatest=null, scanError=false, scanRequest=null, scanView='table';
 let scanArchiveDate='', scanArchiveRequest=0;
 let selectedScanBucket='';
+const scanFilters={...filters,adr:'',extension:''};
 
 function scanTicker(row){
   const ticker=row.ticker, symbol=escapeHTML(row.values?.symbol||ticker.split(':').at(-1));
@@ -1059,8 +1069,28 @@ function scanTicker(row){
     '" target="_blank" rel="noopener" aria-label="Open '+symbol+' in TradingView">'+symbol+'</a>';
 }
 
+function scanTheme(row){
+  const symbol=row.values?.symbol||row.ticker.split(':').at(-1);
+  const profile=overrides[symbol]||db.profiles?.[symbol];
+  return profile&&(!profile.effective||profile.effective<=row.close)?profile.theme:row.values?.industry||'Unknown industry';
+}
+
+function scanMatchesFilters(row){
+  const values=row.values??{}, theme=scanTheme(row), search=scanFilters.search.trim().toLowerCase();
+  return (!search||(row.ticker+' '+(values.company||'')+' '+theme+' '+(values.industry||'')).toLowerCase().includes(search)) &&
+    (!scanFilters.group||theme===scanFilters.group) &&
+    (scanFilters.adr===''||(finite(values.adr)&&values.adr>=Number(scanFilters.adr))) &&
+    (scanFilters.extension===''||(finite(values.atr_extension)&&values.atr_extension<Number(scanFilters.extension))) &&
+    (scanFilters.dollarVolume===''||(finite(values.avg_dollars)&&values.avg_dollars>=Number(scanFilters.dollarVolume)*1e6)) &&
+    [['above9d','ema9d'],['above9w','ema9w'],['above9m','ema9m']].every(([key,ema])=>
+      !scanFilters[key]||(finite(values.price)&&finite(values[ema])&&Number(values.price)>Number(values[ema]))) &&
+    (!scanFilters.liquid||(values.avg_dollars>=100e6&&values.avg_volume>=1e6)) &&
+    (!scanFilters.superLiquid||values.avg_dollars>=500e6) &&
+    (!scanFilters.tight||values.tight===true);
+}
+
 function scanGroupRows(bucket){
-  return scanData.watch.filter(row=>(row.bucket||'Unclassified')===bucket).sort((a,b)=>
+  return scanData.watch.filter(row=>(row.bucket||'Unclassified')===bucket&&scanMatchesFilters(row)).sort((a,b)=>
     Number(b.shelf==='Superliquid')-Number(a.shelf==='Superliquid')||
     (b.values?.dollars??0)-(a.values?.dollars??0)||a.ticker.localeCompare(b.ticker));
 }
@@ -1227,9 +1257,11 @@ function scans(){
   if(!scanData)return scanError
     ? '<p class="note" role="status">'+(scanArchiveDate?'No saved watchlist is available for '+scanArchiveDate+'.':'Liquid Leadership is temporarily unavailable.')+'</p>'
     : '<p class="note" role="status">'+(scanArchiveDate?'Loading saved watchlist…':'Loading Liquid Leadership…')+'</p>';
+  const themes=[...new Set(scanData.watch.map(scanTheme))].sort((a,b)=>a.localeCompare(b));
+  if(!themes.includes(scanFilters.group))scanFilters.group='';
   const groups=scanDirections.map(bucket=>[bucket,scanGroupRows(bucket)]);
   const active=groups.find(([bucket])=>bucket===selectedScanBucket);
-  return '<section class="scan-board" aria-label="Liquid Leadership watchlist"><div class="scan-overview-caption">'+
+  return '<section class="scan-board" aria-label="Liquid Leadership watchlist">'+sharedScreenFilters(themes,scanFilters,'scan-filter','scan-filter-toggle')+'<div class="scan-overview-caption">'+
     '<p id="scan-caption" class="note">'+scanCaption()+'</p>'+
     (scanData.bucket_comparison?'<p class="note">Bucket changes vs. '+escapeHTML(scanData.bucket_comparison.baseline)+' close</p>':'')+
     '</div><div class="scan-bucket-cards">'+groups.map(([bucket,rows])=>scanBucketOverview(bucket,rows)).join('')+
@@ -1685,6 +1717,13 @@ document.addEventListener('click',async event=>{
   if(next)selectScanDate(next===latest?'':next);
   return;
  }
+ if(action==='scan-filter-toggle'){
+  const key=node.dataset.toggle;
+  scanFilters[key]=!scanFilters[key];
+  render();
+  document.querySelector('[data-action="scan-filter-toggle"][data-toggle="'+key+'"]')?.focus();
+  return;
+ }
  if(action==='custom-scan-bucket'){
   const bucket=node.dataset.scanBucket;
   selectedScanBucket=selectedScanBucket===bucket?'':bucket;
@@ -1724,6 +1763,7 @@ document.addEventListener('change',event=>{
  if(event.target.matches('[data-close-date]')){selectCloseDate(event.target.value);return;}
  if(event.target.matches('[data-cot-date]')){const dates=cotDates();const date=dates.findLast(d=>d<=event.target.value)||dates[0];cotDate=date===dates.at(-1)?'':date;render();return;}
  if(event.target.matches('[data-breadth-date]')){selectBreadthDate(event.target.value);return;}
+ const scanKey=event.target.dataset.scanFilter;if(scanKey){scanFilters[scanKey]=event.target.value;render();return;}
  const key=event.target.dataset.filter;if(key){filters[key]=event.target.value;render();}
  const topDKey=event.target.dataset.topdFilter;if(topDKey){topDFilters[topDKey]=event.target.value;render();return;}
  const obcKey=event.target.dataset.obcFilter;if(obcKey){obcFilters[obcKey]=event.target.value;render();}

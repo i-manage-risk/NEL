@@ -29,6 +29,9 @@ class PageRefreshTests(unittest.TestCase):
   self.assertEqual(calls,['breadth_dashboard.py','positioning.py','scripts/build_debrief_data.py']);self.assertEqual(errors,['breadth']);self.assertFalse(states['breadth']['current'])
  def test_missing_stock_file_is_not_reported_current(self):
   (self.root/'outputs/kk_liquid_leaders_2026-11-23.csv').unlink();self.assertFalse(freshness(self.close,self.now,self.root)['stocks']['current'])
+ def test_friday_release_time(self):
+  self.assertEqual(cot_expected(datetime(2026,12,11,15,29,tzinfo=NY_TZ)),'2026-12-01')
+  self.assertEqual(cot_expected(datetime(2026,12,11,15,30,tzinfo=NY_TZ)),'2026-12-08')
  def test_holiday_release_is_due_monday_not_friday(self):
   self.assertEqual(cot_expected(datetime(2026,11,13,18,tzinfo=NY_TZ)),'2026-11-03')
   self.assertEqual(cot_expected(datetime(2026,11,16,18,tzinfo=NY_TZ)),'2026-11-10')

@@ -14,9 +14,11 @@ def read(path,root=ROOT):
  except (OSError,ValueError):return {}
 def latest(rows):return max((r.get('date','') for r in rows),default='')
 def cot_expected(now):
+ now=now.astimezone(NY_TZ)
+ released_through=now.date() if (now.hour,now.minute)>=(15,30) else now.date()-timedelta(days=1)
  for offset in range(22):
   day=now.date()-timedelta(days=offset)
-  if day.weekday()==1 and publication_date(day.isoformat())[0]<=now.date().isoformat():return day.isoformat()
+  if day.weekday()==1 and publication_date(day.isoformat())[0]<=released_through.isoformat():return day.isoformat()
  return ''
 def freshness(close,now,root=ROOT):
  target=close.isoformat();stamp=next_session_date(datetime.combine(close,datetime.min.time(),NY_TZ)).isoformat()
@@ -28,7 +30,9 @@ def freshness(close,now,root=ROOT):
  studies=[latest(read(f'outputs/etf/{kind}_snapshots.json',root).get('snapshots',[])) for kind in ['themes','sectors']]
  stock_ok=stock_ok and ll_date>=target and all(d>=target for d in studies)
  flow=read('outputs/flow_market.json',root)
- dates=[latest(flow.get('series',{}).get(s,{}).get('history',[])) for s in ['SPY','QQQ','IWM','DIA','RSP','QQQE','SPMO','TLT']]
+ symbols={'SPY','QQQ','IWM','DIA','RSP','QQQE','SPMO','TLT'}
+ symbols.update(entry['symbol'] for group in flow.get('groups',{}).values() for entry in group)
+ dates=[latest(flow.get('series',{}).get(s,{}).get('history',[])) for s in symbols]
  indexes=read('outputs/index_history.json',root);index_dates=[latest(indexes.get(s,{}).get('history',[])) for s in ['spx','nasdaq','russell','dow']]
  breadth=read('outputs/breadth_market_monitor.json',root);breadth_date=latest(breadth if isinstance(breadth,list) else [])
  cot=read('outputs/positioning.json',root);markets=cot.get('markets',[]);cot_date=min((latest(m.get('history',[])) for m in markets),default='');expected=cot_expected(now)

@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
 concurrency:
   group: nel-repository-writes
   cancel-in-progress: false
@@ -21,10 +22,16 @@ jobs:
       - run: pip install requests yfinance
       - run: python positioning.py
       - name: Publish official weekly observations
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add outputs/positioning.json
-          git diff --cached --quiet || git commit -m "Refresh official CFTC positioning"
+          if git diff --cached --quiet; then exit 0; fi
+          python scripts/build_debrief_data.py
+          git add outputs/debrief_data.json
+          git commit -m "Refresh official CFTC positioning"
           git pull --rebase
           git push
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

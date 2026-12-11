@@ -15,6 +15,7 @@ from tradingview_screener import Query, col
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.run_after_close import NY_TZ, nyse_holidays  # noqa: E402
+from tight_nel import calculate_coil_metrics  # noqa: E402
 
 DB = Path(__file__).resolve().parent / ".local" / "custom-scans.sqlite3"
 FIELDS = {
@@ -22,6 +23,8 @@ FIELDS = {
     "time": "bar_time", "close": "price", "open": "open", "volume": "volume",
     "market_cap_basic": "market_cap", "average_volume_10d_calc": "avg_volume",
     "change": "change", "Volatility.W": "volatility", "Perf.1M": "month", "ADRP": "adr",
+    "SMA30": "sma30", "average_volume_30d_calc": "avg_volume_30d",
+    "EMA9": "ema9d", "EMA9|1W": "ema9w", "EMA9|1M": "ema9m",
     "EMA21": "ema21", "EMA50": "ema50", "EMA150": "ema150",
     "premarket_change": "gap", "premarket_time": "premarket_time",
 }
@@ -142,6 +145,7 @@ def prepare(raw, close):
     if len(valid) <= len(rows) / 2:
         raise RuntimeError(f"TradingView has not returned a broad snapshot for {close}")
     valid["dollars"] = valid.price * valid.volume
+    valid["avg_dollars"] = valid.sma30 * valid.avg_volume_30d
     valid["from_open"] = (valid.price / valid.open.where(valid.open.gt(0)) - 1) * 100
     return valid.set_index("ticker", drop=False).rename_axis(None)
 
@@ -293,13 +297,21 @@ def add_scan_metrics(db, rows):
             "SELECT ticker, adr, oscillator, extension, observations FROM scan_index_metrics WHERE close=?",
             (close,),
         )}
+        tight = {}
+        for ticker, bars in db.execute("SELECT ticker, bars FROM scan_chart_history WHERE close=?", (close,)):
+            candles = pd.DataFrame(json.loads(bars), columns=["date", "open", "high", "low", "close"])
+            coil = calculate_coil_metrics(candles)
+            tight[ticker] = coil["is_tight_nel"] if coil is not None else None
         for ticker, stamp, row in rows:
-            if stamp != close or ticker not in metrics:
+            if stamp != close:
                 continue
-            adr, oscillator, extension, observations = metrics[ticker]
-            if row.get("adr") is None:
-                row["adr"] = adr
-            row.update(atr_index=oscillator, atr_extension=extension, atr_observations=observations)
+            if ticker in tight:
+                row["tight"] = tight[ticker]
+            if ticker in metrics:
+                adr, oscillator, extension, observations = metrics[ticker]
+                if row.get("adr") is None:
+                    row["adr"] = adr
+                row.update(atr_index=oscillator, atr_extension=extension, atr_observations=observations)
 
 
 def archived_watchlist(db, session):
