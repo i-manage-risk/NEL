@@ -35,11 +35,19 @@ def build(mapping, history, day):
             continue
         long, short = selected
         bars = pd.concat([(volumes[s][1].Close * volumes[s][1].Volume).rename(side)
-                          for s, side in zip(selected, ('long', 'short'))], axis=1).dropna().tail(30)
+                          for s, side in zip(selected, ('long', 'short'))], axis=1).dropna().tail(65)
         if len(bars) < 10 or bars.index[-1].date() != day:
             continue
         rows = [{'date': index.date().isoformat(), 'long': round(row.long), 'short': round(row.short)}
                 for index, row in bars.iterrows()]
+        underlying = history.get('000660.KS' if stock == 'SK Hynix' else stock)
+        if underlying is not None:
+            prices = underlying[['Open', 'High', 'Low', 'Close']].dropna()
+            by_date = {index.date().isoformat(): [round(float(value), 4) for value in row]
+                       for index, row in prices.iterrows() if (row > 0).all()}
+            for row in rows:
+                if row['date'] in by_date:
+                    row['price'] = by_date[row['date']]
         result.append({'stock': stock, 'long': long, 'short': short,
                        'longShares': round(volumes[long][0]), 'shortShares': round(volumes[short][0]), 'history': rows})
     return result
@@ -47,11 +55,12 @@ def build(mapping, history, day):
 def main():
     mapping = json.loads((ROOT/'data/etf_positioning_pairs.json').read_text())
     day = latest_close(datetime.now(NY_TZ))
-    symbols = sorted({s for sides in mapping.values() for names in sides.values() for s in names})
+    symbols = sorted({s for sides in mapping.values() for names in sides.values() for s in names}
+                     | {'000660.KS' if stock == 'SK Hynix' else stock for stock in mapping})
     history = {}
     for offset in range(0, len(symbols), 60):
         batch = symbols[offset:offset+60]
-        data = yf.download(batch, start=day-timedelta(days=65), end=day+timedelta(days=1),
+        data = yf.download(batch, start=day-timedelta(days=120), end=day+timedelta(days=1),
                            auto_adjust=False, group_by='ticker', threads=8, progress=False, timeout=20)
         for symbol in batch:
             if symbol in data.columns.get_level_values(0):
