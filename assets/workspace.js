@@ -10,7 +10,7 @@ const money = v => finite(v) ? '$'+fmt(v/(v>=1e9?1e9:1e6),1)+(v>=1e9?'B':'M') : 
 const frames = { '1w':'1W', '1m':'1M', '3m':'3M', '6m':'6M', '1y':'1Y' };
 const frameNames = { '1w':'1 Week', '1m':'1 Month', '3m':'3 Months', '6m':'6 Months', '1y':'1 Year' };
 const frameRoles = { '1w':'Fast', '1m':'Swing', '3m':'Trend', '6m':'Cycle', '1y':'Long' };
-const titles = {debrief:'Debrief',environment:'Breadth',leadership:'Market Strength',industries:'Industry Group Strength',positioning:'Positioning',screener:'Screener',scans:'Liquid Leadership',method:'Sources & definitions'};
+const titles = {debrief:'Debrief',environment:'Breadth',leadership:'Market Strength',industries:'Industry Group Strength',positioning:'Positioning',etfpositioning:'ETF Positioning',screener:'Screener',scans:'Liquid Leadership',method:'Sources & definitions'};
 const store = {get(key,fallback){try{return JSON.parse(localStorage.getItem('nel-'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('nel-'+key,JSON.stringify(value));return true;}catch{return false;}}};
 let db={}, themes={}, sectors={}, breadth=[], spxHistory=[], indexHistory={}, flowMarket={}, cot={}, context={}, route='debrief', frame='1m', leadershipKind='themes';
 let flowFrame='1m', flowMode='strength', flowSort={key:'rank',direction:'asc'}, flowSelection='';
@@ -1540,6 +1540,7 @@ function pageRefreshInstant(){
   }
   if(route==='leadership'||route==='industries')return latestRefreshInstant(flowLiveView()&&flowQuotes?.checked||flowMarket.generated_at);
   if(route==='positioning')return latestRefreshInstant(cot.fetchedAt);
+  if(route==='etfpositioning')return latestRefreshInstant(etfPositioningData.generatedAt);
   if(route==='screener'||route==='method')return latestRefreshInstant(db.generatedAt);
   if(route==='scans'){
     if(scanArchiveDate)return latestRefreshInstant(scanData?.captured);
@@ -1623,6 +1624,7 @@ function render(){
   if(!window.pageMenuOutsideBound){const dismissOutside=event=>{if(!event.target.closest('.page-menu')){document.querySelector('#page-menu-options').hidden=true;document.querySelector('#page-menu-button').setAttribute('aria-expanded','false');}};document.addEventListener('pointerdown',dismissOutside,{passive:true});document.addEventListener('click',dismissOutside);window.pageMenuOutsideBound=true;}
   if(!routeDataReady(route)){loadRouteData(route);return;}
   const savedSession=document.querySelector('#header-date-controls .session');if(savedSession)document.querySelector('.workspace-top').append(savedSession);document.querySelector('#header-date-controls').replaceChildren();
+  document.body.classList.toggle('etf-positioning-page',route==='etfpositioning');
   document.body.classList.toggle('positioning-page',route==='positioning');
   document.body.classList.toggle('breadth-page',route==='environment');
   document.body.classList.toggle('flow-page',['leadership','industries'].includes(route));
@@ -1630,12 +1632,12 @@ function render(){
   document.body.classList.toggle('debrief-page',route==='debrief');
   document.body.classList.toggle('screener-page',route==='screener');
   document.body.classList.toggle('scans-page',route==='scans');
-  document.querySelectorAll('.session,.research-menu').forEach(node=>{node.style.display=(['positioning','environment','scans'].includes(route)||(['leadership','industries','debrief'].includes(route)&&node.matches('.research-menu')))?'none':'';});
+  document.querySelectorAll('.session,.research-menu').forEach(node=>{node.style.display=(['positioning','etfpositioning','environment','scans'].includes(route)||(['leadership','industries','debrief'].includes(route)&&node.matches('.research-menu')))?'none':'';});
   $('#session-label').textContent='Close date';
   document.querySelectorAll('.rail nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+route));
   const b=breadthRows()[0],e=latestETF(themes);
   $('#freshness').textContent='Close '+asof()+'  ·  Breadth '+(b?.date||'unavailable')+'  ·  ETFs '+(e?.date||'unavailable');
-  $('#view').innerHTML=({debrief,environment,leadership,industries:leadership,positioning,screener,scans,method})[route]();
+  $('#view').innerHTML=({debrief,environment,leadership,industries:leadership,positioning,etfpositioning:etfPositioning,screener,scans,method})[route]();
   if(route==='environment'){refreshSourceBreadth();arrangeBreadthDashboard();setBreadthHover(-1);bindBreadthHover();const header=document.querySelector('.bm-compact-header'),slot=document.querySelector('#header-date-controls');[...header.children].filter(node=>node.matches('label,.bm-date-controls,[data-bm-unpin]')).forEach(node=>slot.append(node));header.remove();}
   else if(route==='positioning'){const slot=document.querySelector('#header-date-controls');slot.append(document.querySelector('[data-cot-controls]'),document.querySelector('[data-cot-alerts]'),document.querySelector('[data-cot-lookbacks]'));}
   else if(route==='scans'){
@@ -1830,6 +1832,7 @@ function checkPositioningFreshness(){
 let debriefData=null;
 const loadedPageData=new Set(), pendingPageData=new Map(), pageDatasetVersions=new Map();
 const pageDataSpecs={
+ etfpositioning:['outputs/etf_positioning.json',v=>etfPositioningData=v],
  debrief:['outputs/debrief_data.json',v=>debriefData=v],
  stocks:['outputs/workspace.json',v=>db=v],
  themes:['outputs/etf/themes_snapshots.json',v=>themes=v],
@@ -1841,7 +1844,7 @@ const pageDataSpecs={
  indexes:['outputs/index_history.json',v=>indexHistory=v],
  flow:['outputs/flow_market.json',v=>flowMarket=v]
 };
-const pageDataNeeds={debrief:['debrief'],environment:['breadth','spx'],leadership:['flow'],industries:['flow'],positioning:['cot','indexes'],screener:['stocks'],method:['themes','sectors','context']};
+const pageDataNeeds={debrief:['debrief'],environment:['breadth','spx'],leadership:['flow'],industries:['flow'],positioning:['cot','indexes'],etfpositioning:['etfpositioning'],screener:['stocks'],method:['themes','sectors','context']};
 function routeDataReady(page){return (pageDataNeeds[page]||[]).every(key=>loadedPageData.has(key));}
 function publishedBreadthPath(key,path){
  return typeof location!=='undefined'&&scanLocal()?publishedNEL+path:path;

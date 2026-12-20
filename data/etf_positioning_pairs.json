@@ -1,0 +1,354 @@
+{
+  "AAOI": {
+    "long": [
+      "AAOG",
+      "AAOX"
+    ],
+    "short": [
+      "AAOZ"
+    ]
+  },
+  "AMZN": {
+    "long": [
+      "AMAA",
+      "AMZG",
+      "AMZU",
+      "AMZZ"
+    ],
+    "short": [
+      "AMZO"
+    ]
+  },
+  "ANT": {
+    "long": [
+      "AIL",
+      "ANTC",
+      "ANTO",
+      "ANTT",
+      "ANTU",
+      "ANUU",
+      "ATHX",
+      "CLAU"
+    ],
+    "short": [
+      "ANDD",
+      "ANS",
+      "ANTD",
+      "ANTQ",
+      "ANTZ",
+      "ANTY"
+    ]
+  },
+  "APLD": {
+    "long": [
+      "APLX"
+    ],
+    "short": [
+      "APLZ"
+    ]
+  },
+  "AXTI": {
+    "long": [
+      "AXTC",
+      "AXTL",
+      "AXTU",
+      "AXTX"
+    ],
+    "short": [
+      "AXTQ"
+    ]
+  },
+  "BE": {
+    "long": [
+      "BEC",
+      "BEG",
+      "BEX"
+    ],
+    "short": [
+      "BEZ"
+    ]
+  },
+  "BMNR": {
+    "long": [
+      "BMNG",
+      "BMNU",
+      "BNMC"
+    ],
+    "short": [
+      "BMNZ"
+    ]
+  },
+  "CBRS": {
+    "long": [
+      "CBRG",
+      "CBRX"
+    ],
+    "short": [
+      "CBRZ"
+    ]
+  },
+  "COHR": {
+    "long": [
+      "COHC",
+      "COHH",
+      "COHX"
+    ],
+    "short": [
+      "COHQ"
+    ]
+  },
+  "COIN": {
+    "long": [
+      "COIA",
+      "COIG",
+      "COIX",
+      "CONL",
+      "CONX"
+    ],
+    "short": [
+      "CONI"
+    ]
+  },
+  "CRWV": {
+    "long": [
+      "CRWG",
+      "CRWU",
+      "CRWX",
+      "CWVX"
+    ],
+    "short": [
+      "CORD"
+    ]
+  },
+  "CRCL": {
+    "long": [
+      "CCUP",
+      "CIR",
+      "CRCA",
+      "CRCG"
+    ],
+    "short": [
+      "CRCD"
+    ]
+  },
+  "AMD": {
+    "long": [
+      "AMDC",
+      "AMDG",
+      "AMDL",
+      "AMUU"
+    ],
+    "short": [
+      "DAMD"
+    ]
+  },
+  "IONQ": {
+    "long": [
+      "IONC",
+      "IONL",
+      "IONX"
+    ],
+    "short": [
+      "IONZ"
+    ]
+  },
+  "IREN": {
+    "long": [
+      "IRE",
+      "IREC",
+      "IREG",
+      "IREX"
+    ],
+    "short": [
+      "IREZ"
+    ]
+  },
+  "LITE": {
+    "long": [
+      "LITC",
+      "LITG",
+      "LITU",
+      "LITX"
+    ],
+    "short": [
+      "LITZ"
+    ]
+  },
+  "META": {
+    "long": [
+      "FBL",
+      "FBX",
+      "METG",
+      "METU"
+    ],
+    "short": [
+      "METQ"
+    ]
+  },
+  "MRVL": {
+    "long": [
+      "MRVU",
+      "MRVX",
+      "MVLL"
+    ],
+    "short": [
+      "MRVQ"
+    ]
+  },
+  "MSTR": {
+    "long": [
+      "MSTC",
+      "MSTP",
+      "MSTU",
+      "MSTX"
+    ],
+    "short": [
+      "MSTZ",
+      "SMST"
+    ]
+  },
+  "MU": {
+    "long": [
+      "MIC",
+      "MUG",
+      "MULL",
+      "MUU"
+    ],
+    "short": [
+      "MUZ"
+    ]
+  },
+  "NBIS": {
+    "long": [
+      "NBIC",
+      "NBIG",
+      "NBIL",
+      "NEBX"
+    ],
+    "short": [
+      "NBIZ"
+    ]
+  },
+  "NVDA": {
+    "long": [
+      "NVC",
+      "NVDB",
+      "NVDG",
+      "NVDL",
+      "NVDU",
+      "NVDX"
+    ],
+    "short": [
+      "NVD",
+      "NVDQ"
+    ]
+  },
+  "ORCL": {
+    "long": [
+      "ORAC",
+      "ORCU",
+      "ORCX"
+    ],
+    "short": [
+      "ORCZ"
+    ]
+  },
+  "PLTR": {
+    "long": [
+      "PLTA",
+      "PLTG",
+      "PLTL",
+      "PLTU",
+      "PTIR"
+    ],
+    "short": [
+      "PLTZ"
+    ]
+  },
+  "QBTS": {
+    "long": [
+      "QBTX",
+      "QUA"
+    ],
+    "short": [
+      "QBTZ"
+    ]
+  },
+  "RGTI": {
+    "long": [
+      "RGTC",
+      "RGTU",
+      "RGTX"
+    ],
+    "short": [
+      "RGTZ"
+    ]
+  },
+  "SMCI": {
+    "long": [
+      "SMCC",
+      "SMCL",
+      "SMCX"
+    ],
+    "short": [
+      "SMCZ"
+    ]
+  },
+  "SNDK": {
+    "long": [
+      "SNDC",
+      "SNDG",
+      "SNDU",
+      "SNXX"
+    ],
+    "short": [
+      "SNDQ"
+    ]
+  },
+  "SPCX": {
+    "long": [
+      "LOFF",
+      "SPAL",
+      "SPAX",
+      "SPCF",
+      "SPCH",
+      "SPCM",
+      "SPCU"
+    ],
+    "short": [
+      "SNK",
+      "SPCG",
+      "SPCQ",
+      "SSPC",
+      "LOFD"
+    ]
+  },
+  "TSLA": {
+    "long": [
+      "TESC",
+      "TSLG",
+      "TSLI",
+      "TSLL",
+      "TSLR",
+      "TSLT"
+    ],
+    "short": [
+      "TSDD",
+      "TSLQ",
+      "TSLZ"
+    ]
+  },
+  "SK Hynix": {
+    "long": [
+      "SK",
+      "SKHL",
+      "SKHU",
+      "SKHX",
+      "SKUU"
+    ],
+    "short": [
+      "SKDD",
+      "SKHQ"
+    ]
+  }
+}
