@@ -4,12 +4,25 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import requests
-import yfinance as yf
+
 from cot_release_dates import stamp_market
 
 ROOT = Path(__file__).resolve().parent
 ENDPOINT = 'https://publicreporting.cftc.gov/resource/6dca-aqww.json'
 MARKETS = {
+    '124603': ('Dow Jones', 'DIA', 'Equity index'),
+    '020601': ('30-year Treasury bond', 'TLT', 'Fixed income'),
+    '043602': ('10-year Treasury note', 'IEF', 'Fixed income'),
+    '044601': ('5-year Treasury note', 'IEI', 'Fixed income'),
+    '042601': ('2-year Treasury note', 'SHY', 'Fixed income'),
+    '075651': ('Palladium', 'PALL', 'Metals'),
+    '076651': ('Platinum', 'PPLT', 'Metals'),
+    '022651': ('Heating oil', 'UHN', 'Energy'),
+    '111659': ('RBOB gasoline', 'UGA', 'Energy'),
+    '098662': ('US Dollar Index', 'UUP', 'Currencies'),
+    '099741': ('Euro', 'FXE', 'Currencies'),
+    '097741': ('Japanese yen', 'FXY', 'Currencies'),
+    '177741': ('Solana', 'SOL', 'Crypto'),
     '13874A': ('S&P 500', 'SPY', 'Equity index'),
     '209742': ('Nasdaq 100', 'QQQ', 'Equity index'),
     '239742': ('Russell 2000', 'IWM', 'Equity index'),
@@ -24,7 +37,7 @@ MARKETS = {
 PARTICIPANTS = {'commercials': 'comm', 'large': 'noncomm', 'small': 'nonrept'}
 LOOKBACK_REPORTS = 260
 CHART_HISTORY_REPORTS = 260
-INDEX_WINDOWS = {'1y': 52, '3y': 156, '5y': LOOKBACK_REPORTS}
+INDEX_WINDOWS = {'1y': 52, '2y': 104, '3y': 156, '5y': LOOKBACK_REPORTS}
 # Keep prior observations so every displayed historical index still has its own
 # five-year window behind it. This is not the index calculation itself.
 FETCH_HISTORY_WEEKS = 11 * 52
@@ -53,7 +66,7 @@ def build_market(code, rows):
             indices = {}
             for window, cutoff in cutoffs.items():
                 values = [entry['participants'][key]['net'] for day, entry in zip(ordered_dates, history) if day > cutoff]
-                indices[window] = range_index([*values, net], 1) if ordered_dates[0] <= cutoff + timedelta(days=7) else None
+                indices[window] = range_index([*values, net], len(values) + 1) if ordered_dates[0] <= cutoff + timedelta(days=7) else None
             participants[key] = {
                 'long': long, 'short': short, 'net': net,
                 # Kept for compatibility with older dashboard clients.
@@ -70,7 +83,7 @@ def main():
     codes = ','.join(f"'{code}'" for code in MARKETS)
     columns = ['market_and_exchange_names','cftc_contract_market_code','report_date_as_yyyy_mm_dd','open_interest_all','futonly_or_combined']
     columns += [f'{prefix}_positions_{side}_all' for prefix in PARTICIPANTS.values() for side in ['long','short']]
-    response = requests.get(ENDPOINT, params={'$select': ','.join(columns), '$where': f"cftc_contract_market_code in ({codes}) AND report_date_as_yyyy_mm_dd >= '{start}T00:00:00'", '$order': 'report_date_as_yyyy_mm_dd ASC', '$limit': 20000}, timeout=60)
+    response = requests.get(ENDPOINT, params={'$select': ','.join(columns), '$where': f"cftc_contract_market_code in ({codes}) AND report_date_as_yyyy_mm_dd >= '{start}T00:00:00'", '$order': 'report_date_as_yyyy_mm_dd ASC', '$limit': 50000}, timeout=60)
     response.raise_for_status()
     rows = response.json()
     if not rows or any(row['futonly_or_combined'] != 'FutOnly' for row in rows):
@@ -78,9 +91,6 @@ def main():
     markets = [stamp_market(build_market(code, [row for row in rows if row['cftc_contract_market_code'] == code])) for code in MARKETS]
     if any(not market['history'] for market in markets):
         raise ValueError('Missing CFTC market; preserve previous complete dataset')
-    for market in markets:
-        prices = yf.Ticker(market['etf']).history(period='5y', auto_adjust=False)
-        market['prices'] = [{'date': day.date().isoformat(), 'open': round(float(row['Open']),4), 'high': round(float(row['High']),4), 'low': round(float(row['Low']),4), 'close': round(float(row['Close']), 4)} for day, row in prices.iterrows() if row['Close'] == row['Close']]
     payload = {'source': ENDPOINT, 'fetchedAt': datetime.now(timezone.utc).isoformat(), 'lookback': LOOKBACK_REPORTS, 'indexWindows': INDEX_WINDOWS, 'contextLookback': CHART_HISTORY_REPORTS, 'reportType': 'Legacy futures only', 'markets': markets}
     target = ROOT / 'outputs' / 'positioning.json'
     temp = target.with_suffix('.tmp')

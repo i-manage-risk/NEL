@@ -23,8 +23,8 @@ let overrides=store.get('themes',{}), selected=null, screenerView='kk';
 let kkSort={key:'strength',direction:'desc'};
 let screenerDisplay='list', tvObserver=null, tvScriptPromise=null;
 let breadthMetric='daily', breadthRange='3m';
-let cotWindow='5y',cotDate='';
-const cotPeriods={'1y':52,'3y':156,'5y':260};
+let cotWindow='composite',cotDate='';
+const cotPeriods={'1y':52,'2y':104,'3y':156,'5y':260};
 const cotCutoff=(day,weeks)=>new Date(Date.parse(day+'T00:00:00Z')-weeks*604800000).toISOString().slice(0,10);
 const cotWindowRows=(rows,end,weeks)=>rows.slice(0,end+1).filter(row=>row.date>cotCutoff(rows[end].date,weeks));
 const cotYear=rows=>rows.length?cotWindowRows(rows,rows.length-1,52):[];
@@ -800,53 +800,84 @@ function arrangeBreadthDashboard(){
  const range=page.querySelector('.bm-compact-header .segments');range.classList.add('bm-chart-ranges');range.setAttribute('aria-label','Chart range');(entries.find(([name])=>name===breadthSelected)?.[1].querySelector('.bm-chart-label')||workspace).append(range);
 }
 
-function cotCrowding(row,window=cotWindow){
- const large=row?.participants?.large?.indices?.[window],commercials=row?.participants?.commercials?.indices?.[window];
- if(!finite(large)||!finite(commercials))return null;
- if(large>90&&commercials<5)return {label:'Crowded Long',tone:'negative'};
- if(large<10&&commercials>95)return {label:'Crowded Short',tone:'positive'};
- return null;
+let cotCount=5;
+const cotParties=[['commercials','Commercials'],['large','Large specs'],['small','Small specs']];
+function cotScore(row,key){
+  const scores=row?.participants[key]?.indices;
+  if(cotWindow!=='composite')return scores?.[cotWindow]??null;
+  if(!['1y','2y','3y'].every(k=>finite(scores?.[k])))return null;
+  return (2*scores['1y']+3*scores['2y']+5*scores['3y'])/10;
+}
+function cotState(row){
+  const score=cotScore(row,'large');
+  if(!finite(score))return {label:'—',level:0,side:0};
+  const edge=Math.min(score,100-score);
+  const level=edge<=5?3:edge<=10?2:edge<=15?1:0;
+  const side=level===0?0:score<50?1:-1;
+  return {level,side,label:side===0?'Neutral':side>0?'Bullish':'Bearish'};
+}
+function cotMetric(history,key){
+  const rows=history.slice(-cotCount);
+  const value=cotScore(rows.at(-1),key),prior=cotScore(rows.at(-2),key);
+  const delta=finite(value)&&finite(prior)?Number((value-prior).toFixed(1)):null;
+  const color=delta>0?'var(--green)':delta<0?'var(--red)':'var(--muted)';
+  let previous=null;
+  const points=rows.map((row,i)=>{
+    const score=cotScore(row,key);
+    if(!finite(score)){previous=null;return '';}
+    const x=5+120*(cotCount-rows.length+i)/(cotCount-1),y=45-score*.4;
+    const latest=i===rows.length-1,ink=latest?color:'var(--muted)';
+    const line=previous?'<line x1="'+previous.x+'" y1="'+previous.y+'" x2="'+x+'" y2="'+y+'" stroke="'+ink+'" stroke-width="'+(latest?2.5:1.6)+'"/>':'';
+    previous={x,y};
+    const title=cotRelease(row)+' · '+fmt(score,2)+' pts · '+signed(row.participants[key].net,0)+' contracts';
+    return line+'<circle cx="'+x+'" cy="'+y+'" r="'+(latest?3.5:2)+'" fill="'+ink+'"><title>'+escapeHTML(title)+'</title></circle>';
+  }).join('');
+  return '<span class="ct-value"><span><b>'+(finite(value)?fmt(value,1):'—')+'</b><small style="color:'+color+'">'+(delta===null?'':signed(delta,1))+'</small></span><svg viewBox="0 0 130 50" aria-label="Recent scores">'+points+'</svg></span>';
+}
+function cotReview(m){
+  const history=cotHistory(m),last=history.at(-1),prior=history.at(-2);
+  const state=cotState(last),before=cotState(prior);
+  let streak=0;
+  for(let i=history.length-1;i>=0&&state.level;i--){
+    const past=cotState(history[i]);
+    if(past.side!==state.side||past.level<state.level)break;
+    streak++;
+  }
+  const score=cotScore(last,'large'),prev=cotScore(prior,'large');
+  const change=finite(score)&&finite(prev)?score-prev:null;
+  let movement='';
+  if(change!==null){
+    if(state.side&&state.side!==before.side)movement='Entering crowding';
+    else if(before.side&&state.level<before.level)movement='Unwinding';
+    else if(state.level>before.level)movement='Intensifying';
+    else if(state.level&&streak>1)movement='Persistent';
+  }
+  return {...m,history,last,state,before,streak,change,movement};
+}
+function cotMarketRow(m){
+  const {state,streak,movement}=m;
+  const severity=['','Watch','Stretched','Extreme'][state.level];
+  const tone=state.side>0?'positive':state.side<0?'negative':'';
+  const info=streak?severity+' · '+streak+(streak===1?' report':' reports'):state.label==='—'?'Insufficient history':'';
+  return '<details class="ct-market" id="cot-market-'+m.code+'"><summary class="ct-grid"><span class="ct-name">'+escapeHTML(m.name)+'<small>'+movement+'</small></span><span class="'+tone+'">'+state.label+'<small>'+info+'</small></span>'+cotParties.map(([key])=>cotMetric(m.history,key)).join('')+'</summary><div class="ct-detail">'+cotSpark(m)+'</div></details>';
 }
 function positioning(){
   if(!cot.markets?.length)return '<p class="empty">CFTC positioning is unavailable.</p>';
-  const participants=[['large','Large specs','#00bcd4'],['small','Small specs','#ff9800'],['commercials','Commercials','#e040fb']];
-  const labels={"1y":"1 year","3y":"3 years","5y":"5 years"};
-  const index=(key,row)=>row?.participants?.[key]?.indices?.[cotWindow]??null;
-  const extreme=v=>finite(v)&&(Number(v)<=5||Number(v)>=95);
-  const markets=cot.markets.map(m=>{const history=cotHistory(m);return {...m,history,last:history.at(-1),prior:history.at(-2)};}).filter(m=>m.last).sort((a,b)=>{
-    const score=m=>{const v=index('large',m.last);return finite(v)?Number(v):-1;};
-    const groupOrder={'Equity index':0,'Crypto':1,'Metals':2,'Energy':3};
-    return (groupOrder[a.group]??3)-(groupOrder[b.group]??3)||score(b)-score(a)||a.name.localeCompare(b.name);
-  });
-  // The framework is deliberately based on large-spec extremes. Small specs and
-  // commercials remain context, rather than independent directional signals.
-  const watches=markets.filter(m=>cotCrowding(m.last));
-  const latest=markets.map(m=>m.last?.date).filter(Boolean).sort().at(-1);
-  const meter=(m,k,label,color)=>{
-    const v=index(k,m.last),prev=index(k,m.prior),valid=finite(v),delta=valid&&finite(prev)?Number(v)-Number(prev):null;
-    const state=!valid?'Insufficient history':v<=5?'Near range low':v>=95?'Near range high':'Within range';
-    return '<div class="cot-participant" style="--party-color:'+color+'"><div><b>'+label+'</b><strong style="color:'+color+'">'+(valid?fmt(v,1):'—')+'</strong></div><div class="cot-track"><i class="cot-zone low"></i><i class="cot-zone high"></i>'+(valid?'<b style="left:'+Math.max(0,Math.min(100,v))+'%;background:'+color+'"></b>':'')+'</div><div><small>'+state+'</small><small>'+(delta===null?'':signed(delta,1)+' pts since prior report')+'</small></div></div>';
-  };
-  const card=m=>{
-    const p=m.last?.participants||{},crowding=cotCrowding(m.last),label=crowding?m.name+' is '+crowding.label:'',tone=crowding?.tone||'';
-    const chartId='cot-tv-'+m.etf.replace(/[^a-z0-9]/gi,'');
-    return '<article id="cot-market-'+escapeHTML(m.code)+'" class="cot-row '+tone+'"><section class="cot-position"><header><div><h3>'+escapeHTML(m.name)+'</h3></div></header>'+(label?'<h4 class="'+tone+'">'+label+'</h4>':'')+participants.map(([k,l,c])=>meter(m,k,l,c)).join('')+'<div class="cot-actuals">'+participants.map(([k,l])=>'<span>'+l+' <b>'+signed(p[k]?.net,0)+'</b><small>'+signed(p[k]?.netPctOI)+'% OI</small></span>').join('')+'</div></section><section class="cot-visual"><div id="'+chartId+'" class="tv-chart cot-tv-chart" data-tv-symbol="'+escapeHTML(m.etf)+'" data-tv-interval="W"><span>Loading weekly chart…</span></div>'+cotSpark(m)+'</section></article>';
-  };
   const dates=cotDates(),selected=cotDate||dates.at(-1),at=dates.indexOf(selected);
-  return '<div class="cot-controls" data-cot-controls><input type="date" aria-label="COT publication date" data-cot-date value="'+selected+'" min="'+dates[0]+'" max="'+dates.at(-1)+'"><button data-action="cot-prev" aria-label="Previous COT report" '+(at<=0?'disabled':'')+'>←</button><button data-action="cot-next" aria-label="Next COT report" '+(at>=dates.length-1?'disabled':'')+'>→</button></div><div class="segments cot-lookbacks" data-cot-lookbacks aria-label="Positioning calculation lookback">'+['1y','3y','5y'].map(k=>'<button data-cot-window="'+k+'" aria-pressed="'+(cotWindow===k)+'" class="'+(cotWindow===k?'active':'')+'">'+k.toUpperCase()+'</button>').join('')+'</div><div class="cot-extreme-links cot-header-alerts" data-cot-alerts>'+watches.map(m=>{const c=cotCrowding(m.last);return '<button class="'+c.tone+'" data-cot-jump="'+escapeHTML(m.code)+'">'+escapeHTML(m.name)+' · '+c.label+'</button>';}).join('')+'</div>'+'<section class="cot-rows">'+markets.map(card).join('')+'</section>';
-
-}
-function legacyPositioning(){
-  if(!cot.markets?.length)return '<p class="empty">The official CFTC dataset is unavailable. No positioning signal has been inferred.</p>';
-  const markets=cot.markets.map(m=>({...m,last:m.history.at(-1)}));
-  const extremes=markets.filter(m=>{const i=m.last?.participants?.large?.index;return i!==null&&(i<=5||i>=95);});
-  return '<section class="page-lead"><div><span class="eyebrow">CROWDED MARKET · OFFICIAL CFTC LEGACY FUTURES</span><h2>'+extremes.length+' crowding watch'+(extremes.length===1?'':'es')+' across '+markets.length+' markets</h2><p>Positioning is a context layer: it can identify one-sided setups worth watching, but price still supplies the trigger.</p></div><div class="source-stamp"><b>Latest report</b><span>'+escapeHTML(cot.fetchedAt?.slice(0,10)||'Unavailable')+'</span><small>Tuesday positions, generally released Friday</small></div></section><section class="crowding-primer"><div><i>①</i><b>Find the extreme</b><span>Near 0 = range low. Near 100 = range high.</span></div><div><i>②</i><b>Read the crowd</b><span>Large specs are the cleanest attention signal here.</span></div><div><i>③</i><b>Wait for price</b><span>Use the matching ETF only after structure confirms.</span></div></section><section class="crowding-grid">'+markets.map(m=>{
-    const last=m.last||{}, large=last.participants?.large||{}, commercial=last.participants?.commercials||{}, small=last.participants?.small||{}, i=large.index;
-    const extreme=i!==null&&(i<=5||i>=95), state=i===null?'No history':i<=5?'Large specs near range low':i>=95?'Large specs near range high':'Within normal range';
-    const tone=i===null?'gold':i<=5?'positive':i>=95?'negative':'cyan';
-    const bias=i===null?'Insufficient data':i<=5?'Potentially washed-out speculative positioning':i>=95?'Potentially crowded speculative positioning':'No large-spec extreme';
-    return '<article class="crowding-card '+tone+'"><div class="crowding-head"><div><span>'+escapeHTML(m.group)+'</span><h3>'+escapeHTML(m.name)+'</h3></div><b>'+escapeHTML(m.etf)+'</b></div><div class="crowding-score"><strong>'+fmt(i,0)+'</strong><span>large-spec range index</span></div>'+rangeMeter(i,'Large speculator range index',tone)+'<div class="crowding-state '+tone+'">'+state+'</div><div class="position-row"><span>Commercials <b>'+fmt(commercial.index,0)+'</b></span><span>Small specs <b>'+fmt(small.index,0)+'</b></span></div><p>'+bias+'. '+(m.group==='Crypto'?'Crypto futures can contain hedged exposure; no automatic inverse interpretation is applied.':'')+'</p><details><summary>Open positioning evidence</summary><div class="participant-mini"><span>Large specs <b>'+signed(large.net)+' contracts</b><small>'+signed(large.netPctOI)+'% open interest</small></span><span>Commercials <b>'+signed(commercial.net)+' contracts</b><small>'+signed(commercial.netPctOI)+'% open interest</small></span></div>'+cotSpark(m)+'<p>Index = 100 × (current net − five-year minimum net) / (maximum − minimum). It is a range location—not the percentage short, a probability, or an entry signal. Source contract '+escapeHTML(m.code)+': '+escapeHTML(m.contract)+'. ETF expression: '+escapeHTML(m.etf)+'.</p></details></article>';
-  }).join('')+'</section><details class="evidence-drawer"><summary>Methodology and timing</summary><p>Positions are official CFTC Legacy Futures-only data. Since December 16, 2026, CFTC normally publishes Monday positions on Wednesday and Wednesday positions on Friday at 3:30 p.m. ET. Holidays can change release dates. Commercials, large specs, and small/nonreportable positions are calculated from net long minus short. The 5 / 95 thresholds are attention flags, not predictions.</p></details>';
+  const markets=cot.markets.map(cotReview).filter(m=>m.last&&cotRelease(m.last)===selected);
+  const groups={'Equity index':'Equity indices','Fixed income':'Fixed income',Energy:'Energy',Metals:'Metals',Currencies:'Currencies',Crypto:'Digital assets'};
+  const controls='<div class="cot-controls" data-cot-controls><input type="date" aria-label="COT publication date" data-cot-date value="'+selected+'" min="'+dates[0]+'" max="'+dates.at(-1)+'"><button data-action="cot-prev" aria-label="Previous COT report" '+(at<=0?'disabled':'')+'>←</button><button data-action="cot-next" aria-label="Next COT report" '+(at>=dates.length-1?'disabled':'')+'>→</button></div>';
+  const lookbacks='<div class="segments cot-lookbacks" data-cot-lookbacks>'+['composite','1y','3y','5y'].map(k=>'<button data-cot-window="'+k+'" aria-pressed="'+(cotWindow===k)+'" class="'+(cotWindow===k?'active':'')+'">'+(k==='composite'?'Composite':k.toUpperCase())+'</button>').join('')+'</div>';
+  const counts='<div class="segments">'+[5,10,20].map(n=>'<button data-cot-count="'+n+'" aria-pressed="'+(cotCount===n)+'" class="'+(cotCount===n?'active':'')+'">'+n+'</button>').join('')+'</div>';
+  const top=markets.filter(m=>finite(m.change)).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)).slice(0,3);
+  const summary=(heading,items,metric)=>'<div><b>'+heading+'</b>'+(items.map(m=>'<button data-cot-jump="'+m.code+'">'+escapeHTML(m.name)+(metric?' '+metric(m):'')+'</button>').join('')||'<span>None</span>')+'</div>';
+  const changes='<section class="ct-changes">'+summary('New extremes',markets.filter(m=>m.change!==null&&m.state.level===3&&(m.before.level!==3||m.state.side!==m.before.side)))+summary('Exited extremes',markets.filter(m=>m.change!==null&&m.before.level===3&&(m.state.level!==3||m.state.side!==m.before.side)))+summary('Largest shifts · large specs',top,m=>signed(m.change,1))+summary('Persistent extremes',markets.filter(m=>m.state.level===3&&m.streak>1),m=>'×'+m.streak)+'</section>';
+  const sections=Object.entries(groups).map(([group,label])=>{
+    const members=markets.filter(m=>m.group===group);
+    if(!members.length)return '';
+    return '<section class="ct-group"><div class="ct-grid ct-head"><h3>'+label+'</h3><span>Contrarian bias</span>'+cotParties.map(([key,name])=>'<span data-party="'+key+'">'+name+'</span>').join('')+'</div>'+members.map(cotMarketRow).join('')+'</section>';
+  }).join('');
+  return controls+lookbacks+'<div class="ct-tools"><span>Positions as of <b>'+escapeHTML(markets[0]?.last.date||'—')+'</b> · Published '+selected+'</span><span>Last '+counts+' releases</span></div>'+changes+sections+'<details class="evidence-drawer"><summary>How to read positioning</summary><p>CFTC Legacy futures only. Each dot is one release. Scores show net contracts within each group’s historical range from 0 to 100. Changes are points since the previous release. Composite weights 3Y at 50%, 2Y at 30% and 1Y at 20%. A dash means insufficient history.</p><p>Large specs set contrarian bias. Low scores suggest bullish pressure and high scores suggest bearish pressure. Watch begins at 15/85, stretched at 10/90 and extreme at 5/95. Counts show consecutive reports at this severity or higher on the same side.</p></details>';
 }
 function cotSpark(m){
   const keys=[['large','Large specs','#00bcd4'],['commercials','Commercials','#e040fb'],['small','Small specs','#ff9800']];
@@ -1642,7 +1673,7 @@ function render(){
   $('#freshness').textContent='Close '+asof()+'  ·  Breadth '+(b?.date||'unavailable')+'  ·  ETFs '+(e?.date||'unavailable');
   $('#view').innerHTML=({debrief,environment,leadership,industries:leadership,positioning,etfpositioning:etfPositioning,screener,scans,method})[route]();
   if(route==='environment'){refreshSourceBreadth();arrangeBreadthDashboard();setBreadthHover(-1);bindBreadthHover();const header=document.querySelector('.bm-compact-header'),slot=document.querySelector('#header-date-controls');[...header.children].filter(node=>node.matches('label,.bm-date-controls,[data-bm-unpin]')).forEach(node=>slot.append(node));header.remove();}
-  else if(route==='positioning'){const slot=document.querySelector('#header-date-controls');slot.append(document.querySelector('[data-cot-controls]'),document.querySelector('[data-cot-alerts]'),document.querySelector('[data-cot-lookbacks]'));}
+  else if(route==='positioning'){const slot=document.querySelector('#header-date-controls');slot.append(document.querySelector('[data-cot-controls]'),document.querySelector('[data-cot-lookbacks]'));}
   else if(route==='scans'){
     $('#freshness').textContent='';
     $('#header-date-controls').innerHTML=scanViewControl();
@@ -1655,10 +1686,7 @@ function render(){
   mountTradingViewCharts();
   mountHistoricalScanCharts();
   updatePageRefreshTime();
-  document.querySelectorAll('.cot-row').forEach(row=>{
-    const readings=row.querySelector('.cot-hover-read'),left=row.querySelector('.cot-position');
-    if(readings&&left){left.querySelector('.cot-actuals')?.remove();left.appendChild(readings);updateCOTReadings(row.querySelector('[data-cot-chart]'),-1);}
-  });
+  document.querySelectorAll('[data-cot-chart]').forEach(svg=>updateCOTReadings(svg,-1));
 }
 function download(name,text,type='text/plain'){
   const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);
@@ -1678,6 +1706,7 @@ document.addEventListener('click',async event=>{
   if(next)selectCloseDate(next.date);
   return;
  }
+ if(node.dataset.cotCount){cotCount=Number(node.dataset.cotCount);render();return;}
  if(node.dataset.cotWindow){cotWindow=node.dataset.cotWindow;render();return;}
  const cotAction=node.dataset.action;
  if(cotAction==='cot-prev'||cotAction==='cot-next'){
@@ -1778,32 +1807,19 @@ function updateCOTReadings(svg,j){
  const market=cot.markets?.find(m=>m.code===svg.dataset.cotChart);if(!market)return;
  const history=cotYear(cotHistory(market));
  if(j<0)j=history.length-1;
- const row=history[j],previous=history[j-1],read=svg.closest('.cot-row').querySelector('.cot-hover-read');
- const card=svg.closest('.cot-row'),latestView=j===history.length-1;
- const price=market.prices?.filter(p=>p.date<=cotRelease(row)).at(-1);
- let quote=card.querySelector('.cot-etf-quote');
- if(!quote){quote=document.createElement('div');quote.className='cot-etf-quote';card.querySelector('.cot-position header').appendChild(quote);}
- const previousDate=price?new Date(price.date+'T00:00:00Z'):null;
- if(previousDate)previousDate.setUTCDate(previousDate.getUTCDate()-7);
- const previousPrice=previousDate?market.prices?.filter(p=>p.date<=previousDate.toISOString().slice(0,10)).at(-1):null;
- const change=price&&previousPrice?100*(price.close/previousPrice.close-1):null;
- quote.innerHTML='<div><b>'+escapeHTML(market.etf)+'</b><strong>'+(price?'$'+fmt(price.close,2):'—')+'</strong><span class="'+(change>=0?'positive':'negative')+'" title="Close-to-close return versus '+escapeHTML(previousPrice?.date||'unavailable')+'">'+(finite(change)?'('+signed(change,2)+'%)':'')+'</span></div>';
- card.querySelectorAll('.cot-participant').forEach((node,i)=>{
-   const key=['large','small','commercials'][i],value=row.participants[key]?.indices?.[cotWindow],prior=previous?.participants[key]?.indices?.[cotWindow];
-   node.querySelector('strong').textContent=fmt(value,1);
-   const marker=node.querySelector('.cot-track>b');if(marker){marker.style.left=(finite(value)?value:0)+'%';marker.style.display=finite(value)?'':'none';}
-   const notes=node.querySelectorAll('small');notes[0].textContent=!finite(value)?'Insufficient history':value<=5?'Near range low':value>=95?'Near range high':'Within range';
-   notes[1].textContent=finite(value)&&finite(prior)?signed(value-prior,1)+' pts since prior report':'';
- });
- const readKeys=cotParticipant==='all'?['large','commercials','small']:[cotParticipant];
- const names={large:'Large speculators',small:'Small speculators',commercials:'Commercials'};
- const all=cotHistory(market),length=cotPeriods[cotWindow],endIndex=all.findIndex(r=>r.date===row.date);
- read.innerHTML='<span class="cot-read-date">Report · '+escapeHTML(row.date)+'</span><div class="cot-read-grid">'+readKeys.map(key=>{
- const net=row.participants[key]?.net,delta=net-previous?.participants[key]?.net;
- const values=endIndex>=0&&all[0].date<=cotCutoff(row.date,length-1)?cotWindowRows(all,endIndex,length).map(r=>r.participants[key]?.net).filter(finite):[];
- return '<div data-cot-party="'+key+'"><b>'+names[key]+'</b><span>Net '+(net>=0?'long ':'short ')+'<strong>'+fmt(Math.abs(net),0)+'</strong></span><span>Change since prior report <strong>'+signed(delta,0)+'</strong></span><small>'+cotWindow.toUpperCase()+' range · '+(values.length>0?signed(Math.min(...values),0)+' to '+signed(Math.max(...values),0):'Insufficient history')+' contracts</small></div>';
+ const row=history[j],all=cotHistory(market);
+ const end=all.findIndex(r=>r.date===row.date),previous=all[end-1];
+ const read=svg.closest('.ct-detail').querySelector('.cot-hover-read');
+ read.innerHTML='<span class="cot-read-date">'+row.date+' · Net contracts</span><div class="cot-read-grid">'+cotParties.map(([key,label])=>{
+   const party=row.participants[key],delta=previous?party.net-previous.participants[key].net:null;
+   const windows=cotWindow==='composite'?['1y','2y','3y']:[cotWindow];
+   const ranges=windows.map(k=>{
+     if(!finite(party.indices[k]))return k.toUpperCase()+' —';
+     const values=cotWindowRows(all,end,cotPeriods[k]).map(r=>r.participants[key].net);
+     return k.toUpperCase()+' '+fmt(Math.min(...values),0)+' to '+fmt(Math.max(...values),0);
+   });
+   return '<div data-cot-party="'+key+'"><b>'+label+'</b><span>'+signed(party.net,0)+' · '+signed(party.netPctOI,1)+'% OI</span><span>Change '+(delta===null?'—':signed(delta,0))+'</span><small>'+ranges.join(' · ')+'</small></div>';
  }).join('')+'</div>';
-
 }
 document.addEventListener('pointermove',event=>{
  const svg=event.target.closest?.('[data-cot-chart]');if(!svg)return;
@@ -1850,6 +1866,7 @@ const pageDataSpecs={
 const pageDataNeeds={debrief:['debrief'],environment:['breadth','spx'],leadership:['flow'],industries:['flow'],positioning:['cot','indexes'],etfpositioning:['etfpositioning'],screener:['stocks'],method:['themes','sectors','context']};
 function routeDataReady(page){return (pageDataNeeds[page]||[]).every(key=>loadedPageData.has(key));}
 function publishedBreadthPath(key,path){
+ if(key==='cot')return path;
  return typeof location!=='undefined'&&scanLocal()?publishedNEL+path:path;
 }
 function pageDatasetVersion(value){
