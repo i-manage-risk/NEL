@@ -5,7 +5,7 @@ from datetime import datetime,date,timedelta,timezone
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from scripts.run_after_close import scheduled_close,NY_TZ,next_session_date
-from cot_release_dates import publication_date
+from cot_release_dates import is_scheduled_observation, publication_date
 ROOT=Path(__file__).resolve().parents[1]
 STOCK_STAGES={'Liquid Leadership','NEL','KK','OSB','Top D','Superliquid','ETF studies'}
 
@@ -18,7 +18,7 @@ def cot_expected(now):
  released_through=now.date() if (now.hour,now.minute)>=(15,30) else now.date()-timedelta(days=1)
  for offset in range(22):
   day=now.date()-timedelta(days=offset)
-  if day.weekday()==1 and publication_date(day.isoformat())[0]<=released_through.isoformat():return day.isoformat()
+  if is_scheduled_observation(day) and publication_date(day.isoformat())[0]<=released_through.isoformat():return day.isoformat()
  return ''
 def freshness(close,now,root=ROOT):
  target=close.isoformat();stamp=next_session_date(datetime.combine(close,datetime.min.time(),NY_TZ)).isoformat()

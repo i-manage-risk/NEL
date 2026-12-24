@@ -1,6 +1,8 @@
 name: Refresh official CFTC positioning
 on:
   schedule:
+    # Check shortly after the Wednesday and Friday releases in either Eastern time offset.
+    - cron: '40 19,20 * * 3,5'
     # Weekday retries also catch holiday-delayed Monday releases.
     - cron: '17 21,23 * * 1-5'
     - cron: '30 14 * * 6'
@@ -21,7 +23,7 @@ jobs:
           python-version: '3.11'
       - run: pip install requests yfinance
       - run: python positioning.py
-      - name: Publish official weekly observations
+      - name: Publish official CFTC observations
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -40,16 +40,20 @@ def build_market(code, rows):
     name, etf, group = MARKETS[code]
     dates = [row['report_date_as_yyyy_mm_dd'][:10] for row in rows]
     if len(set(dates)) != len(dates):
-        raise ValueError(f'Duplicate weekly reports for {code}')
-    history, running = [], {key: [] for key in PARTICIPANTS}
-    for row in sorted(rows, key=lambda r: r['report_date_as_yyyy_mm_dd']):
+        raise ValueError(f'Duplicate reports for {code}')
+    history = []
+    ordered_dates = sorted(datetime.fromisoformat(day).date() for day in dates)
+    for i, row in enumerate(sorted(rows, key=lambda r: r['report_date_as_yyyy_mm_dd'])):
+        cutoffs = {window: ordered_dates[i] - timedelta(weeks=weeks) for window, weeks in INDEX_WINDOWS.items()}
         participants = {}
         for key, prefix in PARTICIPANTS.items():
             long = int(row[f'{prefix}_positions_long_all'])
             short = int(row[f'{prefix}_positions_short_all'])
             net = long - short
-            running[key].append(net)
-            indices = {window: range_index(running[key], length) for window, length in INDEX_WINDOWS.items()}
+            indices = {}
+            for window, cutoff in cutoffs.items():
+                values = [entry['participants'][key]['net'] for day, entry in zip(ordered_dates, history) if day > cutoff]
+                indices[window] = range_index([*values, net], 1) if ordered_dates[0] <= cutoff + timedelta(days=7) else None
             participants[key] = {
                 'long': long, 'short': short, 'net': net,
                 # Kept for compatibility with older dashboard clients.
@@ -59,14 +63,14 @@ def build_market(code, rows):
         if sum(item['net'] for item in participants.values()) != 0:
             raise ValueError(f'Position balance failed for {code}')
         history.append({'date': row['report_date_as_yyyy_mm_dd'][:10], 'participants': participants})
-    return {'name': name, 'etf': etf, 'group': group, 'code': code, 'contract': rows[-1]['market_and_exchange_names'] if rows else '', 'history': history[-(CHART_HISTORY_REPORTS + LOOKBACK_REPORTS):], 'reports': len(rows)}
+    return {'name': name, 'etf': etf, 'group': group, 'code': code, 'contract': rows[-1]['market_and_exchange_names'] if rows else '', 'history': history, 'reports': len(rows)}
 
 def main():
     start = (datetime.now(timezone.utc) - timedelta(weeks=FETCH_HISTORY_WEEKS)).date().isoformat()
     codes = ','.join(f"'{code}'" for code in MARKETS)
     columns = ['market_and_exchange_names','cftc_contract_market_code','report_date_as_yyyy_mm_dd','open_interest_all','futonly_or_combined']
     columns += [f'{prefix}_positions_{side}_all' for prefix in PARTICIPANTS.values() for side in ['long','short']]
-    response = requests.get(ENDPOINT, params={'$select': ','.join(columns), '$where': f"cftc_contract_market_code in ({codes}) AND report_date_as_yyyy_mm_dd >= '{start}T00:00:00'", '$order': 'report_date_as_yyyy_mm_dd ASC', '$limit': 10000}, timeout=60)
+    response = requests.get(ENDPOINT, params={'$select': ','.join(columns), '$where': f"cftc_contract_market_code in ({codes}) AND report_date_as_yyyy_mm_dd >= '{start}T00:00:00'", '$order': 'report_date_as_yyyy_mm_dd ASC', '$limit': 20000}, timeout=60)
     response.raise_for_status()
     rows = response.json()
     if not rows or any(row['futonly_or_combined'] != 'FutOnly' for row in rows):
