@@ -38,7 +38,7 @@ def restore(payload, path, history=HISTORY):
             ])
             store_metrics(metrics, metric_rows({}, members))
         store_metrics(metrics, metric_rows(scans, watch))
-        db.executemany("INSERT INTO scan_index_metrics VALUES (?,?,?,?,?,?,0)", [
+        db.executemany("INSERT INTO scan_index_metrics (ticker,close,adr,oscillator,extension,observations,ema9_distance,attempted) VALUES (?,?,?,?,?,?,?,0)", [
             (ticker, close, *values) for (ticker, close), values in metrics.items()
         ])
 
@@ -48,6 +48,7 @@ def store_metrics(metrics, rows):
         if row.get("atr_observations") is not None:
             metrics[ticker, close] = (
                 row.get("adr"), row.get("atr_index"), row.get("atr_extension"), row["atr_observations"],
+                row.get("ema9_distance"),
             )
 
 

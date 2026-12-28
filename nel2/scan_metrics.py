@@ -25,12 +25,12 @@ def range_metrics(frame, close):
     if prices.iloc[-1] <= 0:
         return None
     adr = (high - low).tail(14).mean() / prices.iloc[-1] * 100 if len(bars) >= 14 else None
-    history = calculate(bars, through=close)
+    history = calculate(bars, through=close, include_ema9_distance=True)
     if not history or history[-1]["date"] != close.isoformat():
         return None
     latest = history[-1]
     observations = sum(bar["extension"] is not None for bar in history)
-    return adr, latest["oscillator"], latest["extension"], observations
+    return adr, latest["oscillator"], latest["extension"], observations, latest["ema9_distance"]
 
 
 def chart_bars(frame, close):
@@ -52,7 +52,8 @@ def refresh_metrics(path=DB):
         ready = {(ticker, close) for ticker, close in db.execute(
             """SELECT m.ticker, m.close FROM scan_index_metrics AS m
                LEFT JOIN scan_chart_history AS h USING (ticker, close)
-               WHERE (m.observations IS NOT NULL AND h.ticker IS NOT NULL) OR m.attempted >= ?""", (cutoff,)
+               WHERE (m.observations IS NOT NULL AND h.ticker IS NOT NULL
+                      AND (m.extension IS NULL OR m.ema9_distance IS NOT NULL)) OR m.attempted >= ?""", (cutoff,)
         )}
         pending = defaultdict(list)
         for ticker, close in sorted(targets - ready):
@@ -75,16 +76,19 @@ def refresh_metrics(path=DB):
                     if values is None:
                         history = yf.Ticker(symbol).history(period="max", end=end, auto_adjust=False, actions=False, timeout=20)
                         values = range_metrics(history, close)
-                    records.append((ticker, stamp, *(values or (None, None, None, None)), time.time()))
+                    records.append((ticker, stamp, *(values or (None, None, None, None, None)), time.time()))
                     bars = chart_bars(history, close)
                     if bars:
                         charts.append((ticker, stamp, json.dumps(bars, separators=(",", ":"))))
                 with db:
-                    db.executemany("""INSERT INTO scan_index_metrics VALUES (?,?,?,?,?,?,?)
+                    db.executemany("""INSERT INTO scan_index_metrics
+                        (ticker,close,adr,oscillator,extension,observations,ema9_distance,attempted)
+                        VALUES (?,?,?,?,?,?,?,?)
                         ON CONFLICT(ticker,close) DO UPDATE SET adr=coalesce(excluded.adr,scan_index_metrics.adr),
                         oscillator=coalesce(excluded.oscillator,scan_index_metrics.oscillator),
                         extension=coalesce(excluded.extension,scan_index_metrics.extension),
                         observations=coalesce(excluded.observations,scan_index_metrics.observations),
+                        ema9_distance=coalesce(excluded.ema9_distance,scan_index_metrics.ema9_distance),
                         attempted=excluded.attempted""", records)
                     db.executemany("INSERT OR IGNORE INTO scan_chart_history VALUES (?,?,?)", charts)
                 logging.info("Range and ATR history %s: %s/%s available", stamp, sum(row[5] is not None for row in records), len(batch))

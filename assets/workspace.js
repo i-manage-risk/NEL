@@ -1000,6 +1000,7 @@ function sharedScreenFilters(groups,state=filters,field='filter',action='kk-togg
     '<label>Theme / industry<select data-'+field+'="group">'+options.map(([value,label])=>'<option value="'+escapeHTML(value)+'"'+(state.group===value?' selected':'')+'>'+escapeHTML(label)+'</option>').join('')+'</select></label>'+
     numberInput('adr','Minimum ADR %','.1','No minimum',' min="0"')+
     numberInput('extension','Maximum extension ×','.1','No limit')+
+    ('ema9Distance' in state?numberInput('ema9Distance','Max 9 EMA vs 50D ×','.1','No limit'):'')+
     numberInput('dollarVolume','Minimum avg $ vol · $M','10','No minimum',' min="0"')+
     '<div class="filter-toggle-row"><span class="horizon-label">Trend & structure</span><div class="segments">'+
     toggles.map(([key,label])=>'<button data-action="'+action+'" data-toggle="'+key+'" aria-pressed="'+Boolean(state[key])+'" class="'+(state[key]?'active':'')+'">'+label+'</button>').join('')+
@@ -1094,7 +1095,7 @@ const scanReturns=[
 let scanData=null, scanLatest=null, scanError=false, scanRequest=null, scanView='table';
 let scanArchiveDate='', scanArchiveRequest=0;
 let selectedScanBucket='';
-const scanFilters={...filters,adr:'',extension:''};
+const scanFilters={...filters,adr:'',extension:'',ema9Distance:''};
 
 function scanTicker(row){
   const ticker=row.ticker, symbol=escapeHTML(row.values?.symbol||ticker.split(':').at(-1));
@@ -1115,6 +1116,7 @@ function scanMatchesFilters(row){
     (!scanFilters.group||theme===scanFilters.group) &&
     (scanFilters.adr===''||(finite(values.adr)&&values.adr>=Number(scanFilters.adr))) &&
     (scanFilters.extension===''||(finite(values.atr_extension)&&values.atr_extension<Number(scanFilters.extension))) &&
+    (scanFilters.ema9Distance===''||(finite(values.ema9_distance)&&values.ema9_distance<Number(scanFilters.ema9Distance))) &&
     (scanFilters.dollarVolume===''||(finite(values.avg_dollars)&&values.avg_dollars>=Number(scanFilters.dollarVolume)*1e6)) &&
     [['above9d','ema9d'],['above9w','ema9w'],['above9m','ema9m']].every(([key,ema])=>
       !scanFilters[key]||(finite(values.price)&&finite(values[ema])&&Number(values.price)>Number(values[ema]))) &&
@@ -1160,14 +1162,16 @@ function scanTableGroup(bucket,rows){
     return '<tr class="scan-stock-row'+(row.shelf==='Superliquid'?' scan-superliquid':'')+'"><th scope="row">'+scanTickerLabel(row)+'</th>'+
       '<td class="scan-industry">'+escapeHTML(values?.industry||'—')+'</td><td>'+money(values?.dollars)+'</td>'+
       '<td>'+pct(values?.adr)+'</td><td>'+scanATRIndex(values)+'</td><td>'+scanATRExt(values)+'</td>'+
+      '<td>'+(finite(values?.ema9_distance)?signed(values.ema9_distance,2)+'×':'—')+'</td>'+
       scanReturns.map(([key])=>'<td>'+scanReturn(perf,key)+'</td>').join('')+'</tr>';
   }).join('');
   return '<div class="table-box scan-table"><table aria-label="'+bucket+' watchlist"><thead><tr>'+
     '<th scope="col">Ticker</th><th scope="col">Industry</th><th scope="col">Daily $ vol</th><th scope="col">ADR%</th>'+
     '<th scope="col" title="Historical ATR extension index from −1 to +1, centered on the 50-day SMA">ATR Index</th>'+
     '<th scope="col" title="Raw extension from the 50-day SMA, in ATR multiples">ATR Ext</th>'+
+    '<th scope="col" title="Daily 9 EMA distance from the 50-day SMA, in ATR multiples">9 EMA vs 50D</th>'+
     scanReturns.map(([,label,title])=>'<th scope="col" title="'+title+'">'+label+'</th>').join('')+
-    '</tr></thead><tbody>'+(body||'<tr><td colspan="9" class="scan-empty">No tickers in this group</td></tr>')+'</tbody></table></div>';
+    '</tr></thead><tbody>'+(body||'<tr><td colspan="10" class="scan-empty">No tickers in this group</td></tr>')+'</tbody></table></div>';
 }
 
 function scanChartReturns(row){
@@ -1318,6 +1322,45 @@ async function scanSnapshotSource(url,force,validate){
   return data;
 }
 
+function addSavedScanEma9Distances(rows, charts){
+  for(const row of rows){
+    const values=row.values, bars=charts?.[row.ticker];
+    if(!values||finite(values.ema9_distance)||!bars||bars.length<50||bars.at(-1)[0]!==row.close)continue;
+    const close=bars.at(-1)[4];
+    const sma=bars.slice(-50).reduce((sum,bar)=>sum+bar[4],0)/50;
+    if(!(close>0&&sma>0))continue;
+    let ema=bars[0][4], previous=ema, atr=0;
+    for(const [index,[,,high,low,price]] of bars.entries()){
+      const range=Math.max(high-low,Math.abs(high-previous),Math.abs(low-previous));
+      atr=index<14?atr+range/14:(atr*13+range)/14;
+      ema+=0.2*(price-ema);
+      previous=price;
+    }
+    const extension=values.atr_extension;
+    // Recover the original denominator from saved price extension when available.
+    const savedDenominator=finite(extension)&&Math.abs(close-sma)>0.001?(close-sma)/extension:NaN;
+    const denominator=Number.isFinite(savedDenominator)&&savedDenominator>0?savedDenominator:sma*atr/close;
+    if(denominator>0)values.ema9_distance=(ema-sma)/denominator;
+  }
+}
+
+async function addLatestScanEma9Distances(snapshot,force){
+  const missing=snapshot.watch.filter(row=>row.values&&!finite(row.values.ema9_distance));
+  const dates=[...new Set(missing.map(row=>row.close).filter(Boolean))];
+  await Promise.all(dates.map(async date=>{
+    const file='outputs/scan_bucket_history/'+encodeURIComponent(date)+'.json';
+    const sources=scanLocal()?['api/scans?close='+encodeURIComponent(date),publishedNEL+file]:[file,originNEL+file];
+    for(const source of sources){
+      try{
+        const archive=await scanSnapshotSource(source,force,data=>data.session===date&&data.charts);
+        addSavedScanEma9Distances(missing.filter(row=>row.close===date),archive.charts);
+        return;
+      }catch{}
+    }
+  }));
+  return snapshot;
+}
+
 function scanSnapshotTime(data){
   return latestRefreshInstant(data.quotes?.fetched,...Object.values(data.scans).map(run=>run?.fetched));
 }
@@ -1329,12 +1372,13 @@ async function readLatestScans(force){
   const read=source=>scanSnapshotSource(source,force,data=>data?.scans&&Array.isArray(data.watch));
   const results=await Promise.allSettled(sources.map(read));
   const snapshots=results.filter(result=>result.status==='fulfilled').map(result=>result.value);
-  if(!snapshots.length&&!force)return read(originNEL+relative);
+  if(!snapshots.length&&!force)return addLatestScanEma9Distances(await read(originNEL+relative),force);
   if(!snapshots.length)throw Error('Watchlist unavailable');
   const close=data=>data.scans.potent?.session||data.history_dates?.at(-1)||'';
   const morning=data=>data.scans.premarket?.session||'';
-  return snapshots.sort((a,b)=>close(b).localeCompare(close(a))||morning(b).localeCompare(morning(a))||
+  const latest=snapshots.sort((a,b)=>close(b).localeCompare(close(a))||morning(b).localeCompare(morning(a))||
     scanSnapshotTime(b)-scanSnapshotTime(a))[0];
+  return addLatestScanEma9Distances(latest,force);
 }
 
 async function selectScanDate(date,force=false){
@@ -1358,6 +1402,7 @@ async function selectScanDate(date,force=false){
     }
     if(!archive)throw Error('Saved watchlist unavailable');
     if(request!==scanArchiveRequest)return;
+    addSavedScanEma9Distances(archive.members,archive.charts);
     scanData={watch:archive.members,charts:archive.charts||{},captured:archive.captured,bucket_comparison:archive.bucket_comparison};
   }catch{
     if(request!==scanArchiveRequest)return;

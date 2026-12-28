@@ -92,6 +92,8 @@ def connect(path=DB):
             session TEXT PRIMARY KEY, captured TEXT NOT NULL, payload TEXT NOT NULL
         );
     """)
+    if "ema9_distance" not in {column[1] for column in db.execute("PRAGMA table_info(scan_index_metrics)")}:
+        db.execute("ALTER TABLE scan_index_metrics ADD COLUMN ema9_distance REAL")
     return db
 
 
@@ -294,7 +296,7 @@ def add_scan_metrics(db, rows):
     rows = list(rows)
     for close in {stamp for _, stamp, _ in rows}:
         metrics = {ticker: values for ticker, *values in db.execute(
-            "SELECT ticker, adr, oscillator, extension, observations FROM scan_index_metrics WHERE close=?",
+            "SELECT ticker, adr, oscillator, extension, observations, ema9_distance FROM scan_index_metrics WHERE close=?",
             (close,),
         )}
         tight = {}
@@ -308,10 +310,11 @@ def add_scan_metrics(db, rows):
             if ticker in tight:
                 row["tight"] = tight[ticker]
             if ticker in metrics:
-                adr, oscillator, extension, observations = metrics[ticker]
+                adr, oscillator, extension, observations, ema9_distance = metrics[ticker]
                 if row.get("adr") is None:
                     row["adr"] = adr
-                row.update(atr_index=oscillator, atr_extension=extension, atr_observations=observations)
+                row.update(atr_index=oscillator, atr_extension=extension, atr_observations=observations,
+                           ema9_distance=ema9_distance)
 
 
 def archived_watchlist(db, session):

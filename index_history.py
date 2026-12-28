@@ -9,8 +9,9 @@ import yfinance as yf
 
 MARKETS=[('spx','S&P 500 · SPY','SPY'),('nasdaq','Nasdaq 100 · QQQ','QQQ'),('russell','Russell 2000 · IWM','IWM'),('dow','Dow Jones · DIA','DIA')]
 
-def calculate(frame, *, through=None):
+def calculate(frame, *, through=None, include_ema9_distance=False):
     bars=[];closes=deque(maxlen=50);atr=None;seed=[];previous=None;positive=[];negative=[]
+    ema9=None
     now=datetime.now(ZoneInfo('America/New_York'))
     for stamp,row in frame.iterrows():
         if through is not None:
@@ -27,7 +28,11 @@ def calculate(frame, *, through=None):
             population=positive if ext>0 else negative
             score=0 if abs(ext)<1e-12 else (1 if ext>0 else -1)*bisect_right(population,abs(ext))/(len(population)+1)
             if ext:insort(population,abs(ext))
-        bars.append(dict(date=stamp.date().isoformat(),close=c,extension=ext,oscillator=score));previous=c
+        bar=dict(date=stamp.date().isoformat(),close=c,extension=ext,oscillator=score)
+        if include_ema9_distance:
+            ema9=c if ema9 is None else ema9+0.2*(c-ema9)
+            bar['ema9_distance']=(ema9-sma)/(sma*(atr/c)) if ext is not None else None
+        bars.append(bar);previous=c
     return bars
 
 def main():

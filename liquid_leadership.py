@@ -27,7 +27,7 @@ def build(snapshot_date=None,close_date=None):
         close=datetime.fromisoformat(snapshot_date).date()-timedelta(days=1)
         while close.weekday()>4 or close in nyse_holidays(close.year):close-=timedelta(days=1)
     if close is None:raise RuntimeError('Wait until the completed-close scan window.')
-    columns=['name','description','industry','exchange','close','SMA30','SMA50','ADRP','ATRP','average_volume_30d_calc','average_volume_10d_calc','first_bar_time',*PERIODS.values()]
+    columns=['name','description','industry','exchange','close','SMA30','SMA50','EMA9','ADRP','ATRP','average_volume_30d_calc','average_volume_10d_calc','first_bar_time',*PERIODS.values()]
     total,raw=Query().set_markets('america').select(*columns).where(col('type')=='stock',col('exchange').isin(['NASDAQ','NYSE','AMEX']),col('average_volume_10d_calc')>1e6).limit(20000).get_scanner_data()
     if total>len(raw):raise RuntimeError('Incomplete scan: source universe exceeded query limit.')
     universe,leaders,counts=select_leaders(raw)
@@ -62,7 +62,8 @@ def build(snapshot_date=None,close_date=None):
             b,sources['all']=benchmark_return(start)
             rs['all']=number(performance['all']-b) if b is not None and performance['all'] is not None else None
         denom=r.SMA50*r.ATRP/100
-        rows.append({'symbol':r['name'],'name':r.description,'industry':r.industry,'performance':performance,'rs':rs,'rsBenchmark':sources,'dollarVolume':number(r.dollarVolume),'shareVolume':number(r.average_volume_10d_calc),'adr':number(r.ADRP),'extension':number((r.close-r.SMA50)/denom) if denom>0 else None})
+        ema9_distance=number((r.EMA9-r.SMA50)/denom) if denom>0 else None
+        rows.append({'symbol':r['name'],'name':r.description,'industry':r.industry,'performance':performance,'rs':rs,'rsBenchmark':sources,'dollarVolume':number(r.dollarVolume),'shareVolume':number(r.average_volume_10d_calc),'adr':number(r.ADRP),'extension':number((r.close-r.SMA50)/denom) if denom>0 else None,'ema9Distance':ema9_distance})
     groups={}
     for period in PERIODS:
         grouped=[]
