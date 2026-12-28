@@ -816,7 +816,7 @@ function cotState(row){
   const side=level===0?0:score<50?1:-1;
   return {level,side,label:side===0?'Neutral':side>0?'Bullish':'Bearish'};
 }
-function cotMetric(history,key){
+function cotMetric(history,key,label){
   const rows=history.slice(-cotCount);
   const value=cotScore(rows.at(-1),key),prior=cotScore(rows.at(-2),key);
   const delta=finite(value)&&finite(prior)?Number((value-prior).toFixed(1)):null;
@@ -832,7 +832,7 @@ function cotMetric(history,key){
     const title=cotRelease(row)+' · '+fmt(score,2)+' pts · '+signed(row.participants[key].net,0)+' contracts';
     return line+'<circle cx="'+x+'" cy="'+y+'" r="'+(latest?3.5:2)+'" fill="'+ink+'"><title>'+escapeHTML(title)+'</title></circle>';
   }).join('');
-  return '<span class="ct-value"><span><b>'+(finite(value)?fmt(value,1):'—')+'</b><small style="color:'+color+'">'+(delta===null?'':signed(delta,1))+'</small></span><svg viewBox="0 0 130 50" aria-label="Recent scores">'+points+'</svg></span>';
+  return '<span class="ct-value"><span class="ct-party" data-party="'+key+'">'+label+'</span><span class="ct-score"><b>'+(finite(value)?fmt(value,1):'—')+'</b><small style="color:'+color+'">'+(delta===null?'':signed(delta,1))+'</small></span><svg viewBox="0 0 130 50" aria-label="Recent scores">'+points+'</svg></span>';
 }
 function cotReview(m){
   const history=cotHistory(m),last=history.at(-1),prior=history.at(-2);
@@ -859,7 +859,7 @@ function cotMarketRow(m){
   const severity=['','Watch','Stretched','Extreme'][state.level];
   const tone=state.side>0?'positive':state.side<0?'negative':'';
   const info=streak?severity+' · '+streak+(streak===1?' report':' reports'):state.label==='—'?'Insufficient history':'';
-  return '<details class="ct-market" id="cot-market-'+m.code+'"><summary class="ct-grid"><span class="ct-name">'+escapeHTML(m.name)+'<small>'+movement+'</small></span><span class="'+tone+'">'+state.label+'<small>'+info+'</small></span>'+cotParties.map(([key])=>cotMetric(m.history,key)).join('')+'</summary><div class="ct-detail">'+cotSpark(m)+'</div></details>';
+  return '<details class="ct-market" id="cot-market-'+m.code+'"><summary class="ct-grid"><span class="ct-name">'+escapeHTML(m.name)+'<small>'+movement+'</small></span><span class="'+tone+'">'+state.label+'<small>'+info+'</small></span>'+cotParties.map(([key,label])=>cotMetric(m.history,key,label)).join('')+'</summary><div class="ct-detail">'+cotSpark(m)+'</div></details>';
 }
 function positioning(){
   if(!cot.markets?.length)return '<p class="empty">CFTC positioning is unavailable.</p>';

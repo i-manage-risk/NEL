@@ -545,3 +545,49 @@ body.industry-groups-page{height:auto;overflow:visible}
  .ct-grid{gap:8px;min-width:710px}
  .ct-detail{min-width:710px}
 }
+
+.ct-value .ct-party{display:none}
+@media(max-width:800px){
+ .positioning-page .workspace-main{padding-inline:12px}
+ .positioning-page .ct-grid,.positioning-page .ct-detail{min-width:0}
+ .ct-head{display:block;padding:12px 0}
+ .ct-head>span{display:none}
+ .ct-market summary{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 6px;padding:14px 0}
+ .ct-market summary>span:nth-child(-n+2){grid-column:span 3;font-size:14px}
+ .ct-market summary>span:nth-child(2){text-align:right}
+ .ct-market .ct-value{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px}
+ .ct-value .ct-party{display:block;font-size:12px;min-width:0}
+ .ct-party[data-party=large]{color:#00bcd4}
+ .ct-party[data-party=small]{color:#ff9800}
+ .ct-party[data-party=commercials]{color:#e040fb}
+ .ct-value .ct-score{display:flex;align-items:baseline;gap:5px}
+ .ct-value b{font-size:16px}
+ .ct-value svg{width:100%;max-width:145px;height:auto}
+ .ct-changes{gap:6px;margin-bottom:12px}
+ .ct-changes>div{padding:9px}
+ .ct-changes button{display:block;text-align:left;min-height:32px}
+ .ct-tools,.ct-tools>span{gap:6px;font-size:12px}
+ .ct-tools>span:last-child{margin-inline:auto}
+ .positioning-page .cot-lookbacks button,.ct-tools button,.positioning-page #header-date-controls .cot-controls button{min-height:40px;min-width:40px}
+ .positioning-page .ct-detail .cot-read-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .ct-detail .cot-hover-read{height:auto;max-height:none;white-space:normal}
+ .positioning-page .ct-detail .cot-bars svg{height:150px;touch-action:pan-y}
+ .ct-market{scroll-margin-top:160px}
+}
+@media(max-width:1000px){
+ .ct-value svg{min-width:0}
+}
+@media(max-width:800px){
+ .positioning-page .workspace-top{position:static}
+ .positioning-page #header-date-controls .cot-controls,.positioning-page .cot-lookbacks{width:100%;margin:0;justify-content:center}
+ .positioning-page .cot-lookbacks button,.positioning-page #header-date-controls .cot-controls input{flex:1}
+ .ct-tools>span:first-child{margin-inline:auto}
+ .ct-market{scroll-margin-top:12px}
+ .ct-market summary{min-height:0;margin:0;-webkit-tap-highlight-color:transparent}
+ .ct-group .ct-head h3{margin:0}
+ .ct-market .ct-value{min-width:0}
+}
+@media(max-width:355px){
+ .ct-value .ct-score{flex-direction:column;align-items:center;gap:0}
+ .ct-value .ct-party{font-size:11px}
+}
