@@ -1,4 +1,4 @@
-name: Refresh ETF positioning
+name: Refresh Sentiment
 on:
   schedule:
     - cron: '30 22 * * 1-5'
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install pandas yfinance
+      - run: pip install pandas yfinance requests
       - run: python scripts/refresh_etf_positioning.py
       - name: Publish refreshed ETF positioning
         env:

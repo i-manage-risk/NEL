@@ -3,7 +3,7 @@
  const page=document.currentScript.dataset.page;
  document.body.classList.add('detail-page');
  const rail=document.createElement('aside');rail.className='rail';
- const links=[['debrief','Debrief'],['environment','Breadth'],['leadership','Market Strength'],['industries','Industry Group Strength'],['positioning','Positioning'],['etfpositioning','2x Positioning'],['scans','Liquid Leadership'],['screener','Screener'],['method','Sources & definitions']];
+ const links=[['debrief','Debrief'],['environment','Breadth'],['leadership','Market Strength'],['industries','Industry Group Strength'],['positioning','Positioning'],['sentiment','Sentiment'],['scans','Liquid Leadership'],['screener','Screener'],['method','Sources & definitions']];
  const archives=[['industry_flow_dashboard','Liquid stocks'],['super-liquid','Super Liquid'],['themes','Themes'],['sectors','Sectors'],['breadth','Breadth archive']];
  const main=document.querySelector('main'),heading=main.querySelector('.topbar,.top');
  const title=archives.find(([path])=>location.pathname.endsWith('/'+path+'.html'))?.[1]||'Research';
