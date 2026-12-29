@@ -267,7 +267,20 @@ def attach_spx_metrics(rows: list[dict], history: list[dict]) -> None:
         row["spOscillator"] = bar["oscillator"]
 
 
+def discover_year_tabs(year: int) -> None:
+    if year in YEAR_GIDS:
+        return
+    response = requests.get(f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/pubhtml", timeout=25)
+    response.raise_for_status()
+    for title, gid in re.findall(r'items\.push\(\{name:\s*"(\d{4})"[^}]*?\bgid:\s*"(\d+)"', response.text):
+        if 2026 < int(title) <= year:
+            YEAR_GIDS[int(title)] = int(gid)
+    if year not in YEAR_GIDS:
+        print(f"Stockbee has not published a readable {year} tab yet.")
+
+
 def load_rows() -> tuple[list[dict], list[dict]]:
+    discover_year_tabs(datetime.now(timezone.utc).year)
     with ThreadPoolExecutor(max_workers=6) as executor:
         year_rows = list(executor.map(fetch_year, YEAR_GIDS.items()))
     by_date = {}

@@ -8,7 +8,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from breadth_dashboard import OUT, YEAR_GIDS, fetch_year, main
+from breadth_dashboard import OUT, YEAR_GIDS, discover_year_tabs, fetch_year, main
 
 
 def should_check(now: datetime) -> bool:
@@ -20,6 +20,7 @@ def should_check(now: datetime) -> bool:
 
 
 def source_changed(year: int) -> bool:
+    discover_year_tabs(year)
     if not OUT.exists() or year not in YEAR_GIDS:
         return True
     saved = {row["date"]: row for row in json.loads(OUT.read_text())}
