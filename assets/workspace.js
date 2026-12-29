@@ -791,7 +791,7 @@ function arrangeBreadthDashboard(){
  if(n===breadthWindow&&breadthHoverRows.at(-1)?.date===breadthHoverLatest.date)return;
  breadthPinned=-1;breadthWindow=n;breadthHoverRows=history.filter(r=>r.date<=breadthHoverLatest.date).slice(-n);
  page._refreshActiveChart();
- page.querySelectorAll('[data-action="breadth-window"]').forEach(button=>button.classList.toggle('active',Number(button.dataset.window)===n));
+ document.querySelectorAll('[data-action="breadth-window"]').forEach(button=>button.classList.toggle('active',Number(button.dataset.window)===n));
 
  setBreadthHover(-1);bindBreadthHover();requestAnimationFrame(resizeCharts);
  };
@@ -1728,6 +1728,7 @@ function render(){
 
   if(route==='screener'){const slot=document.querySelector('#header-date-controls'),controls=document.createElement('div');controls.className='screener-header-controls';const tabs=document.querySelector('.screener-tabs'),toolbar=document.querySelector('#view > .toolbar:not(.screener-tabs)');const center=document.createElement('div');center.className='screener-header-center';center.append(tabs);const count=toolbar.querySelector('.note');count.classList.add('screener-result-count');const results=document.querySelector('#view > .kk-table, #view > .chart-grid, #view > .empty');document.querySelector('#view').insertBefore(count,results||document.querySelector('#view > .note'));controls.append(center,toolbar);slot.append(controls);}
   if(['leadership','industries'].includes(route))mountFlowOverviewCharts();else disposeFlowOverviewCharts();
+  window.syncConsoleHeader?.();
   mountTradingViewCharts();
   mountHistoricalScanCharts();
   updatePageRefreshTime();
