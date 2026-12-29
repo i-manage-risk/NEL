@@ -21,6 +21,7 @@ def latest_close(now):
         day -= timedelta(days=1)
     return day
 
+MIN_DAILY_SHARES = 480_000
 MIN_DAILY_DOLLARS = 25_000_000
 # Read vendor leverage IDs from known products on every scan.
 REFERENCE_FUNDS = {'QLD': 2, 'QID': -2, 'TQQQ': 3, 'SQQQ': -3}
@@ -104,7 +105,7 @@ def build(mapping, history, day):
             continue
         shares = float(recent.Volume.mean())
         dollars = float((recent.Close * recent.Volume).mean())
-        if dollars >= MIN_DAILY_DOLLARS:
+        if shares >= MIN_DAILY_SHARES or dollars >= MIN_DAILY_DOLLARS:
             volumes[symbol] = (shares, bars, dollars)
     result = {}
     for (stock, multiple), sides in mapping.items():
@@ -131,7 +132,8 @@ def build(mapping, history, day):
             for row in rows:
                 if row['date'] in by_date:
                     row['price'] = by_date[row['date']]
-        result[stock] = (turnover, {'leverage': multiple, 'longDollars': round(volumes[long][2]),
+        shares_only = [s for s in selected if volumes[s][2] < MIN_DAILY_DOLLARS]
+        result[stock] = (turnover, {'leverage': multiple, 'sharesOnly': shares_only, 'longDollars': round(volumes[long][2]),
                        'shortDollars': round(volumes[short][2]), 'stock': stock, 'long': long, 'short': short,
                        'longShares': round(volumes[long][0]), 'shortShares': round(volumes[short][0]), 'history': rows})
     return [result[key][1] for key in sorted(result)]
