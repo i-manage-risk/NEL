@@ -12,6 +12,7 @@ on:
     - cron: "17,32,47 14-21 * * 1-5"
     - cron: "23,38 17,18,20,21 * * 1-5"
     - cron: "11 22,23 * * 1-5"
+    - cron: "23 9,10,11 * * 1-5"
     - cron: "45 12,13 * * 1-5"
 
 permissions:
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 260
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +37,23 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Wait for the premarket window if the closing scans are already saved
+        if: github.event_name != 'workflow_dispatch'
+        timeout-minutes: 242
+        run: |
+          cd nel2
+          python -u - <<'PY'
+          import json, time
+          from datetime import datetime
+          from scanner import NY_TZ, ROOT, premarket_wait
+          saved = json.loads((ROOT / "outputs/scan_watchlist.json").read_text())
+          seconds = premarket_wait(datetime.now(NY_TZ), saved["scans"])
+          if seconds:
+              print(f"Closing scans saved. Waiting {seconds:.0f}s for 09:00 New York.")
+              time.sleep(seconds)
+          PY
       - name: Capture scans and watchlist
+        timeout-minutes: 10
         id: refresh
         run: python -u nel2/publish.py
       - name: Publish changed snapshots

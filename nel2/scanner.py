@@ -70,6 +70,17 @@ def due(now):
     yield close, close, ("potent", "leader") if end_of_week else ("potent",)
 
 
+def premarket_wait(now, scans):
+    """Use early GitHub runners without delaying a missing closing scan."""
+    now = now.astimezone(NY_TZ)
+    if not trading_day(now.date()) or not time(5) <= now.time() < time(9):
+        return 0
+    for session, _, names in due(now):
+        if any(scans.get(name, {}).get("session") != session.isoformat() for name in names):
+            return 0
+    return (now.replace(hour=9, minute=0, second=0, microsecond=0) - now).total_seconds()
+
+
 def connect(path=DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10)
