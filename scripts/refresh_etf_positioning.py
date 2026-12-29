@@ -21,7 +21,7 @@ def latest_close(now):
         day -= timedelta(days=1)
     return day
 
-MIN_SHARES = 500_000
+MIN_SHARES = 480_000
 # Read vendor leverage IDs from known products on every scan.
 REFERENCE_FUNDS = {'QLD': 2, 'QID': -2, 'TQQQ': 3, 'SQQQ': -3}
 BENCHMARKS = {
