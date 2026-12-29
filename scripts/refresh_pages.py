@@ -32,13 +32,14 @@ def freshness(close,now,root=ROOT):
  flow=read('outputs/flow_market.json',root)
  symbols={'SPY','QQQ','IWM','DIA','RSP','QQQE','SPMO','TLT'}
  symbols.update(entry['symbol'] for group in flow.get('groups',{}).values() for entry in group)
- dates=[latest(flow.get('series',{}).get(s,{}).get('history',[])) for s in symbols]
+ dates={s:latest(flow.get('series',{}).get(s,{}).get('history',[])) for s in sorted(symbols)}
+ stale={s:d for s,d in dates.items() if d<target}
  indexes=read('outputs/index_history.json',root);index_dates=[latest(indexes.get(s,{}).get('history',[])) for s in ['spx','nasdaq','russell','dow']]
  breadth=read('outputs/breadth_market_monitor.json',root);breadth_date=latest(breadth if isinstance(breadth,list) else [])
  cot=read('outputs/positioning.json',root);markets=cot.get('markets',[]);cot_date=min((latest(m.get('history',[])) for m in markets),default='');expected=cot_expected(now)
  calendar=read('outputs/workspace_calendar.json',root);calendar_date=max((s.get('closeDate','') for s in calendar.get('snapshots',[])),default='')
  debrief=read('outputs/debrief_data.json',root);debrief_rows=debrief.get('market',{}).get('series',{}).get('RSP',{}).get('history',[]);debrief_date=latest(debrief_rows)
- return {'debrief':{'current':debrief_date>=target,'asof':debrief_date,'target':target},'stocks':{'current':bool(stock_ok),'asof':state.get('close'),'target':target},'flow':{'current':all(d>=target for d in dates),'asof':min(dates),'target':target},'indexes':{'current':all(d>=target for d in index_dates),'asof':min(index_dates),'target':target},'breadth':{'current':breadth_date>=target,'asof':breadth_date,'target':target},'positioning':{'current':len(markets)>=10 and cot_date>=expected,'asof':cot_date,'target':expected},'workspace':{'current':calendar_date>=target,'asof':calendar_date,'target':target}}
+ return {'debrief':{'current':debrief_date>=target,'asof':debrief_date,'target':target},'stocks':{'current':bool(stock_ok),'asof':state.get('close'),'target':target},'flow':{'current':not stale,'staleSymbols':stale,'asof':min(dates.values()),'target':target},'indexes':{'current':all(d>=target for d in index_dates),'asof':min(index_dates),'target':target},'breadth':{'current':breadth_date>=target,'asof':breadth_date,'target':target},'positioning':{'current':len(markets)>=10 and cot_date>=expected,'asof':cot_date,'target':expected},'workspace':{'current':calendar_date>=target,'asof':calendar_date,'target':target}}
 
 def command(args,timeout=600):
  print('Running:',*args,flush=True)
@@ -110,6 +111,8 @@ def main():
   if summary:
    with open(summary,'a') as out:
     out.write('\n| Source | Available | Required | Current |\n|---|---|---|---|\n'+''.join(f"| {key} | {value['asof']} | {value['target']} | {value['current']} |\n" for key,value in states.items()))
+    if states['flow']['staleSymbols']:
+     out.write("\nStale Flow symbols (last close): "+", ".join(f"{s} ({d or 'missing'})" for s,d in states['flow']['staleSymbols'].items())+"\n")
   if args.publish:
    publish()
    status['complete']=not errors and all(s['current'] for s in freshness(close,datetime.now(NY_TZ)).values())
