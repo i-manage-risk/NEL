@@ -21,7 +21,7 @@ def latest_close(now):
         day -= timedelta(days=1)
     return day
 
-MIN_SHARES = 480_000
+MIN_DAILY_DOLLARS = 25_000_000
 # Read vendor leverage IDs from known products on every scan.
 REFERENCE_FUNDS = {'QLD': 2, 'QID': -2, 'TQQQ': 3, 'SQQQ': -3}
 BENCHMARKS = {
@@ -104,7 +104,7 @@ def build(mapping, history, day):
             continue
         shares = float(recent.Volume.mean())
         dollars = float((recent.Close * recent.Volume).mean())
-        if shares >= MIN_SHARES:
+        if dollars >= MIN_DAILY_DOLLARS:
             volumes[symbol] = (shares, bars, dollars)
     result = {}
     for (stock, multiple), sides in mapping.items():
