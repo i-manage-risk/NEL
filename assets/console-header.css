@@ -105,3 +105,19 @@ body.detail-page .rail #console-toggle{position:static;display:flex;flex:0 0 aut
 body.detail-page .rail #console-toggle{width:108px!important;min-width:0!important;max-width:108px!important;overflow:hidden}
 body.detail-page .rail #console-toggle svg{width:18px!important;height:18px!important;min-width:0!important;margin:0}
 body.detail-page .rail #page-menu-button{min-width:0!important;max-width:100%;height:42px!important;white-space:nowrap}
+
+/* Keep the two-tier Breadth headings aligned with their readings. */
+.breadth-page .bm-console .bm-stockbee-table{min-width:0;max-width:100%}
+.breadth-page .bm-console .bm-stockbee-table table{table-layout:auto;min-width:max-content;width:100%}
+.breadth-page .bm-console .bm-stockbee-table .table-box{overscroll-behavior-x:contain;scrollbar-gutter:auto}
+.breadth-page .bm-console .bm-stockbee-table :is(td:first-child,th:first-child[rowspan]){
+ position:sticky;left:0;background-color:#242424;box-shadow:2px 0 0 #484848;
+}
+@media(max-width:1100px){
+ .breadth-page .bm-console .bm-stockbee-table table{--breadth-row:36px}
+ .breadth-page .bm-console .bm-stockbee-table tbody td{font-size:12px;padding:4px 9px}
+ .breadth-page .bm-console .bm-stockbee-table thead tr:nth-child(2) th{font-size:11px;padding:7px 10px}
+ .breadth-page .bm-console .bm-stockbee-table .bm-table-groups th{padding:8px 10px}
+ .breadth-page .bm-console .bm-stockbee-table th:first-child[rowspan]{width:100px}
+ .breadth-page .bm-console .bm-stockbee-table .table-box{max-height:68dvh!important}
+}
