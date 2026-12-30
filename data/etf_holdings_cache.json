@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-29",
   "funds": {
     "AIPO": [
       {
@@ -260,7 +260,7 @@
       {
         "name": "Twist Bioscience Corp",
         "symbol": "TWST",
-        "weight": 0.0846501
+        "weight": 0.0846502
       },
       {
         "name": "Tempus AI Inc Class A common stock",
@@ -285,7 +285,7 @@
       {
         "name": "Guardant Health Inc",
         "symbol": "GH",
-        "weight": 0.0511945
+        "weight": 0.0511946
       },
       {
         "name": "Natera Inc",
@@ -359,52 +359,52 @@
       {
         "name": "Tesla Inc",
         "symbol": "TSLA",
-        "weight": 0.1443798
+        "weight": 0.1443588
       },
       {
         "name": "Space Exploration Technologies Corp Class A",
         "symbol": "SPCX",
-        "weight": 0.1025426
+        "weight": 0.102527596
       },
       {
         "name": "Kratos Defense & Security Solutions Inc",
         "symbol": "KTOS",
-        "weight": 0.047827803
+        "weight": 0.047820903
       },
       {
         "name": "NVIDIA Corp",
         "symbol": "NVDA",
-        "weight": 0.0465018
+        "weight": 0.046494998
       },
       {
         "name": "Rocket Lab Corp",
         "symbol": "RKLB",
-        "weight": 0.0442855
+        "weight": 0.044278998
       },
       {
         "name": "Alphabet Inc Class C",
         "symbol": "GOOG",
-        "weight": 0.042027898
+        "weight": 0.0420218
       },
       {
         "name": "Amazon.com Inc",
         "symbol": "AMZN",
-        "weight": 0.039210998
+        "weight": 0.0392053
       },
       {
         "name": "Palantir Technologies Inc Ordinary Shares - Class A",
         "symbol": "PLTR",
-        "weight": 0.037985798
+        "weight": 0.0379802
       },
       {
         "name": "L3Harris Technologies Inc",
         "symbol": "LHX",
-        "weight": 0.035794
+        "weight": 0.0357888
       },
       {
         "name": "Teradyne Inc",
         "symbol": "TER",
-        "weight": 0.0341569
+        "weight": 0.034152
       }
     ],
     "ARKW": [
@@ -961,58 +961,6 @@
         "name": "Invesco Shrt-Trm Inv Gov&Agcy Instl",
         "symbol": "AGPXX",
         "weight": 0.32317552
-      }
-    ],
-    "CABZ": [
-      {
-        "name": "Tesla Inc",
-        "symbol": "TSLA",
-        "weight": 0.120148495
-      },
-      {
-        "name": "Alphabet Inc Class A",
-        "symbol": "GOOGL",
-        "weight": 0.0648288
-      },
-      {
-        "name": "Uber Technologies Inc",
-        "symbol": "UBER",
-        "weight": 0.064031
-      },
-      {
-        "name": "Amazon.com Inc",
-        "symbol": "AMZN",
-        "weight": 0.0532277
-      },
-      {
-        "name": "Baidu Inc ADR",
-        "symbol": "BIDU",
-        "weight": 0.047617603
-      },
-      {
-        "name": "Robosense Technology Co Ltd",
-        "symbol": "2498.HK",
-        "weight": 0.044566303
-      },
-      {
-        "name": "Hesai Group ADR",
-        "symbol": "HSAI",
-        "weight": 0.042469703
-      },
-      {
-        "name": "XPeng Inc ADR",
-        "symbol": "XPEV",
-        "weight": 0.041444503
-      },
-      {
-        "name": "Ouster Inc Ordinary Shares - Class A",
-        "symbol": "OUST",
-        "weight": 0.040711
-      },
-      {
-        "name": "WeRide Inc ADR",
-        "symbol": "WRD",
-        "weight": 0.037637603
       }
     ],
     "CHAT": [
@@ -2179,52 +2127,52 @@
       {
         "name": "China Construction Bank Corp Class H",
         "symbol": "00939",
-        "weight": 0.1014754
+        "weight": 0.101142704
       },
       {
         "name": "Tencent Holdings Ltd",
         "symbol": "0700.HK",
-        "weight": 0.0802522
+        "weight": 0.081303194
       },
       {
         "name": "Alibaba Group Holding Ltd Ordinary Shares",
         "symbol": "9988.HK",
-        "weight": 0.080225
+        "weight": 0.0802786
       },
       {
         "name": "Industrial And Commercial Bank Of China Ltd Class H",
         "symbol": "01398",
-        "weight": 0.0684863
+        "weight": 0.0685726
       },
       {
         "name": "Xiaomi Corp Class B",
         "symbol": "1810.HK",
-        "weight": 0.0538091
+        "weight": 0.051346302
       },
       {
         "name": "Bank Of China Ltd Class H",
         "symbol": "03988",
-        "weight": 0.049277
+        "weight": 0.0486033
       },
       {
         "name": "Meituan Class B",
         "symbol": "3690.HK",
-        "weight": 0.044120204
+        "weight": 0.0445771
       },
       {
         "name": "Ping An Insurance (Group) Co. of China Ltd Class H",
         "symbol": "02318",
-        "weight": 0.0377808
+        "weight": 0.039177798
       },
       {
         "name": "NetEase Inc Ordinary Shares",
         "symbol": "9999.HK",
-        "weight": 0.0368849
+        "weight": 0.036335003
       },
       {
         "name": "JD.com Inc Ordinary Shares - Class A",
         "symbol": "9618.HK",
-        "weight": 0.0317872
+        "weight": 0.0315286
       }
     ],
     "GBTC": [],
@@ -3618,52 +3566,52 @@
       {
         "name": "D.R. Horton Inc",
         "symbol": "DHI",
-        "weight": 0.18066
+        "weight": 0.17930509
       },
       {
         "name": "PulteGroup Inc",
         "symbol": "PHM",
-        "weight": 0.1141183
+        "weight": 0.1134604
       },
       {
         "name": "Lennar Corp Class A",
         "symbol": "LEN",
-        "weight": 0.07547
+        "weight": 0.0739862
       },
       {
         "name": "NVR Inc",
         "symbol": "NVR",
-        "weight": 0.0690731
+        "weight": 0.068794295
       },
       {
         "name": "Lowe's Companies Inc",
         "symbol": "LOW",
-        "weight": 0.0474321
-      },
-      {
-        "name": "Toll Brothers Inc",
-        "symbol": "TOL",
-        "weight": 0.0468829
+        "weight": 0.048696097
       },
       {
         "name": "The Home Depot Inc",
         "symbol": "HD",
-        "weight": 0.0464713
+        "weight": 0.046764497
+      },
+      {
+        "name": "Toll Brothers Inc",
+        "symbol": "TOL",
+        "weight": 0.046648696
       },
       {
         "name": "Sherwin-Williams Co",
         "symbol": "SHW",
-        "weight": 0.0451277
+        "weight": 0.045820497
       },
       {
         "name": "Masco Corp",
         "symbol": "MAS",
-        "weight": 0.034753498
+        "weight": 0.0353005
       },
       {
-        "name": "Installed Building Products Inc",
-        "symbol": "IBP",
-        "weight": 0.0261423
+        "name": "Cavco Industries Inc",
+        "symbol": "CVCO",
+        "weight": 0.026390601
       }
     ],
     "IYC": [
@@ -4709,54 +4657,54 @@
     ],
     "MTUM": [
       {
-        "name": "Advanced Micro Devices Inc",
-        "symbol": "AMD",
-        "weight": 0.0543256
-      },
-      {
-        "name": "Johnson & Johnson",
-        "symbol": "JNJ",
-        "weight": 0.0418257
-      },
-      {
-        "name": "Micron Technology Inc",
-        "symbol": "MU",
-        "weight": 0.041203
-      },
-      {
-        "name": "Cisco Systems Inc",
-        "symbol": "CSCO",
-        "weight": 0.0375521
+        "name": "Eli Lilly and Co",
+        "symbol": "LLY",
+        "weight": 0.0458883
       },
       {
         "name": "ExxonMobil Holdings Corp",
         "symbol": "XOM",
-        "weight": 0.031153701
+        "weight": 0.0457683
+      },
+      {
+        "name": "Micron Technology Inc",
+        "symbol": "MU",
+        "weight": 0.044552103
+      },
+      {
+        "name": "Johnson & Johnson",
+        "symbol": "JNJ",
+        "weight": 0.0440243
+      },
+      {
+        "name": "Advanced Micro Devices Inc",
+        "symbol": "AMD",
+        "weight": 0.0397245
+      },
+      {
+        "name": "AbbVie Inc",
+        "symbol": "ABBV",
+        "weight": 0.0384677
       },
       {
         "name": "Palo Alto Networks Inc",
         "symbol": "PANW",
-        "weight": 0.0311251
+        "weight": 0.032852698
       },
       {
-        "name": "Intel Corp",
-        "symbol": "INTC",
-        "weight": 0.028363299
-      },
-      {
-        "name": "Alphabet Inc Class A",
-        "symbol": "GOOGL",
-        "weight": 0.0265917
+        "name": "Merck & Co Inc",
+        "symbol": "MRK",
+        "weight": 0.031053
       },
       {
         "name": "Coca-Cola Co",
         "symbol": "KO",
-        "weight": 0.0250649
+        "weight": 0.029027099
       },
       {
-        "name": "Applied Materials Inc",
-        "symbol": "AMAT",
-        "weight": 0.0243483
+        "name": "Chevron Corp",
+        "symbol": "CVX",
+        "weight": 0.0275179
       }
     ],
     "NANC": [
@@ -4883,58 +4831,6 @@
         "name": "TeraWulf Inc",
         "symbol": "WULF",
         "weight": 0.055763602
-      }
-    ],
-    "NERD": [
-      {
-        "name": "Nintendo Co Ltd",
-        "symbol": "7974.T",
-        "weight": 0.1024002
-      },
-      {
-        "name": "NetEase Inc ADR",
-        "symbol": "NTES",
-        "weight": 0.0965004
-      },
-      {
-        "name": "Roblox Corp Ordinary Shares - Class A",
-        "symbol": "RBLX",
-        "weight": 0.0811094
-      },
-      {
-        "name": "Take-Two Interactive Software Inc",
-        "symbol": "TTWO",
-        "weight": 0.0809667
-      },
-      {
-        "name": "Konami Group Corp",
-        "symbol": "9766.T",
-        "weight": 0.0682588
-      },
-      {
-        "name": "BANDAI NAMCO Holdings Inc",
-        "symbol": "7832.T",
-        "weight": 0.0660548
-      },
-      {
-        "name": "Unity Software Inc Ordinary Shares",
-        "symbol": "U",
-        "weight": 0.0562146
-      },
-      {
-        "name": "NEXON Co Ltd",
-        "symbol": "3659.T",
-        "weight": 0.043657597
-      },
-      {
-        "name": "Capcom Co Ltd",
-        "symbol": "9697.T",
-        "weight": 0.0387646
-      },
-      {
-        "name": "Square Enix Holdings Co Ltd",
-        "symbol": "9684.T",
-        "weight": 0.029879602
       }
     ],
     "NLR": [
@@ -5553,7 +5449,7 @@
         "weight": 0.0477508
       },
       {
-        "name": "Titomic Ltd CDI",
+        "name": "Titomic Inc CDI",
         "symbol": "TTTDA",
         "weight": 0.044057697
       },
@@ -6692,13 +6588,6 @@
       }
     ],
     "USO": [],
-    "UX": [
-      {
-        "name": "Sprott Physical Uranium Trust",
-        "symbol": "U-U.TO",
-        "weight": 0.20015329
-      }
-    ],
     "VCX": [],
     "VEGI": [
       {
@@ -6797,18 +6686,6 @@
         "name": "JFrog Ltd Ordinary Shares",
         "symbol": "FROG",
         "weight": 0.0192858
-      }
-    ],
-    "WEED": [
-      {
-        "name": "Curaleaf Holdings Inc",
-        "symbol": "CURA.TO",
-        "weight": 0.2053987
-      },
-      {
-        "name": "First American Government Obligs X",
-        "symbol": "FGXXX",
-        "weight": 0.0628869
       }
     ],
     "WGMI": [
