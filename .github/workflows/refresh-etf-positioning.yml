@@ -15,18 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install pandas yfinance requests
       - run: python scripts/refresh_etf_positioning.py
+        id: etfs
+      - name: Check FINRA for new short interest
+        if: "!cancelled() && (steps.etfs.outcome == 'success' || steps.etfs.outcome == 'failure')"
+        id: shorts
+        run: python scripts/refresh_short_interest.py
       - name: Publish refreshed ETF positioning
+        if: "!cancelled() && (steps.etfs.outcome == 'success' || steps.shorts.outcome == 'success')"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add outputs/etf_positioning.json
+          git add outputs/etf_positioning.json outputs/short_interest.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh ETF positioning"
           git pull --rebase origin main
