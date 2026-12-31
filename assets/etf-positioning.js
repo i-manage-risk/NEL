@@ -56,9 +56,9 @@ function sentCOT(p){
  const market=cot.markets?.find(m=>m.etf===(proxy[p.stock]||p.stock));
  if(!market)return null;
  const [prev,last]=market.history.slice(-2);
- const a=prev?.participants.large?.net,b=last?.participants.large?.net;
+ const a=cotScore(prev,'large','composite'),b=cotScore(last,'large','composite');
  if(!Number.isFinite(a)||!Number.isFinite(b))return null;
- const delta=b-a;
+ const delta=Number((b-a).toFixed(1));
  const label=!delta?'Unchanged':!p.tilt?'No signal':Math.sign(delta)===p.tilt?'Aligned':'Divergent';
  return {label,delta,prev,last,a,b,name:market.name};
 }
@@ -79,14 +79,14 @@ function sentRow(p){
  const stat=(title,value)=>'<div><small>'+title+'</small>'+value+'</div>';
  const detail=['long','short'].map(k=>stat(esc(p[k])+' · 10D average','$'+(p[k+'Dollars']/1e6).toFixed(1)+'M · '+number(p[k+'Shares'])+' shares<small>3D vs prior 10D · '+change(p[k+'Growth'])+'</small>')).join('');
  const ratio=Math.max(p.shortShare,100-p.shortShare)/Math.min(p.shortShare,100-p.shortShare);
- return '<details class="sn-row"><summary class="sn-grid"><span class="sn-market"><b>'+esc(p.stock)+'</b><small>'+esc(p.long)+' / '+esc(p.short)+' · '+p.leverage+'×</small>'+(p.sharesOnly?.length?'<small style="color:var(--gold)">Shares only · '+esc(p.sharesOnly.join(' / '))+'</small>':'')+'</span>'+
+ return '<details class="sn-row"><summary class="sn-grid"><span class="sn-market"><b>'+esc(p.stock)+'</b><small>'+esc(p.long)+' +'+p.leverage+'× / '+esc(p.short)+' −'+p.leverage+'×</small>'+(p.sharesOnly?.length?'<small style="color:var(--gold)">Shares only · '+esc(p.sharesOnly.join(' / '))+'</small>':'')+'</span>'+
  '<span class="'+tone+'">'+p.label+'<small>Inverse '+p.shortShare.toFixed(1)+'%</small></span>'+
  '<span class="'+tone+'">'+(p.percentile?.toFixed(1)??'—')+'<small>Percentile</small></span>'+
  '<span class="'+tone+'">'+sentLine(p)+'</span>'+
- '<span class="sn-cot">'+(c?c.label+'<small>COT Δ '+(c.delta>0?'+':'')+number(c.delta)+'</small>':'<small>—</small>')+'</span></summary>'+
+ '<span class="sn-cot">'+(c?'COT '+c.b.toFixed(1)+'<small>'+c.label+' · '+(c.delta>0?'+':'')+c.delta.toFixed(1)+'</small>':'<small>—</small>')+'</span></summary>'+
  '<div class="sn-details">'+detail+stat('3D dollar volume dominance',p.side+' · '+ratio.toFixed(2)+'×<small>'+p.streakSide+' led for '+p.streak+' session'+(p.streak===1?'':'s')+'</small>')+
  stat('Median inverse share', (p.baselineShare?.toFixed(1)??'—')+'%<small>'+p.baselineCount+' prior windows</small>')+
- (c?'<div class="sn-report">'+esc(c.name)+' · Large speculators, net contracts · '+c.prev.date+' → '+c.last.date+'<br>'+number(c.a)+' → '+number(c.b)+' · Published '+cotRelease(c.last)+'</div>':'')+'</div></details>';
+ (c?'<div class="sn-report">'+esc(c.name)+' · Large speculators · Composite COT index · '+c.prev.date+' → '+c.last.date+'<br>'+c.a.toFixed(1)+' → '+c.b.toFixed(1)+' · Published '+cotRelease(c.last)+'</div>':'')+'</div></details>';
 }
 function etfPositioning(){
  const pairs=etfPositioningData.pairs.map(epMetrics);
@@ -105,7 +105,7 @@ function etfPositioning(){
   const list=rows.filter(p=>market(p)===isMarket);
   if(!list.length)return '';
   const name=isMarket?'Markets &amp; commodities':'Individual stocks';
-  return '<div class="sn-panel '+(isMarket?'sn-markets':'sn-stocks')+'"><div class="sn-grid sn-head"><span>'+name+' · '+list.length+'</span><span>Sentiment</span><span>Percentile</span><span>'+days+'D trend</span><span>COT comparison</span></div>'+list.map(sentRow).join('')+'</div>';
+  return '<div class="sn-panel '+(isMarket?'sn-markets':'sn-stocks')+'"><div class="sn-grid sn-head"><span>'+name+' · '+list.length+'</span><span>Sentiment</span><span>Percentile</span><span>'+days+'D trend</span><span>COT index</span></div>'+list.map(sentRow).join('')+'</div>';
  }
  const order=sort==='Short first'?['Short tilt','Long tilt']:['Long tilt','Short tilt'];
  const sections=[...order,'Neutral','Unranked'].map(label=>{
@@ -117,5 +117,5 @@ function etfPositioning(){
  const date=pairs.find(p=>p.cot)?.cot.last.date;
  return '<section class="sn"><div class="sn-meta">ETF close · '+etfPositioningData.date+' &nbsp; / &nbsp; COT as of · '+(date||'Unavailable')+'</div>'+
  (sections||'<p class="empty">No pairs match this filter.</p>')+
- '<details class="sn-help"><summary>How to read Sentiment</summary><p>The percentile ranks the inverse ETF’s share of three sessions of dollar volume against up to 60 previous windows. A reading of 20 or below means a long tilt, 80 or above a short tilt. Trends use a fixed 0–100 scale. The header changes the number of sessions shown.</p><p>Aligned means large speculators increased their net futures position during a long tilt or reduced it during a short tilt. Divergent means the opposite. Neutral readings have no signal. A dash means no comparable data. TLT uses 30-year Treasury futures as a proxy. ETF activity and futures holdings cover different periods. This comparison uses changes in contracts, separate from the contrarian bias on Positioning.</p><p>Each side must average at least 480,000 shares or $25M daily over 10 sessions. Shares only identifies ETFs below the dollar threshold.</p></details></section>';
+ '<details class="sn-help"><summary>How to read Sentiment</summary><p>The percentile ranks the inverse ETF’s share of three sessions of dollar volume against up to 60 previous windows. A reading of 20 or below means a long tilt, 80 or above a short tilt. Trends use a fixed 0–100 scale. The header changes the number of sessions shown.</p><p>The large-speculator COT index uses the Positioning composite (1Y 20%, 2Y 30%, 3Y 50%) on a 0–100 scale. Changes are in index points since the prior report. Aligned means the index rose with a long tilt or fell with a short tilt. Divergent means the opposite. Neutral readings have no signal. A dash means no comparable data. TLT uses 30-year Treasury futures as a proxy. ETF activity and futures holdings cover different periods. The comparison is separate from the contrarian bias on Positioning.</p><p>Each side must average at least 480,000 shares or $25M daily over 10 sessions. Shares only identifies ETFs below the dollar threshold.</p></details></section>';
 }

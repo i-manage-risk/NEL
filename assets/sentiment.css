@@ -65,3 +65,8 @@
 .sn-stocks .sn-market{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sn-stocks .sn-market small{line-height:1.25}
 }
+@media(max-width:760px){
+.sn-markets .sn-grid:not(.sn-head){grid-template-columns:1.2fr .85fr 1.15fr}
+.sn-markets .sn-cot small{font-size:10px;white-space:normal}
+.sn-stocks .sn-market{row-gap:2px}
+}

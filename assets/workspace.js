@@ -802,9 +802,9 @@ function arrangeBreadthDashboard(){
 
 let cotCount=5;
 const cotParties=[['commercials','Commercials'],['large','Large specs'],['small','Small specs']];
-function cotScore(row,key){
+function cotScore(row,key,lookback=cotWindow){
   const scores=row?.participants[key]?.indices;
-  if(cotWindow!=='composite')return scores?.[cotWindow]??null;
+  if(lookback!=='composite')return scores?.[lookback]??null;
   if(!['1y','2y','3y'].every(k=>finite(scores?.[k])))return null;
   return (2*scores['1y']+3*scores['2y']+5*scores['3y'])/10;
 }
