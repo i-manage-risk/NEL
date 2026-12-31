@@ -1718,6 +1718,7 @@ function render(){
   $('#freshness').textContent='Close '+asof()+'  ·  Breadth '+(b?.date||'unavailable')+'  ·  ETFs '+(e?.date||'unavailable');
   $('#view').innerHTML=({debrief,environment,leadership,industries:leadership,positioning,sentiment:etfPositioning,screener,scans,method})[route]();
   if(route==='environment'){refreshSourceBreadth();arrangeBreadthDashboard();setBreadthHover(-1);bindBreadthHover();const header=document.querySelector('.bm-compact-header'),slot=document.querySelector('#header-date-controls');[...header.children].filter(node=>node.matches('label,.bm-date-controls,[data-bm-unpin]')).forEach(node=>slot.append(node));header.remove();}
+  else if(route==='sentiment')$('#header-date-controls').innerHTML=sentimentControls();
   else if(route==='positioning'){const slot=document.querySelector('#header-date-controls');slot.append(document.querySelector('[data-cot-controls]'),document.querySelector('[data-cot-lookbacks]'));}
   else if(route==='scans'){
     $('#freshness').textContent='';
@@ -1909,8 +1910,9 @@ const pageDataSpecs={
  indexes:['outputs/index_history.json',v=>indexHistory=v],
  flow:['outputs/flow_market.json',v=>flowMarket=v]
 };
-const pageDataNeeds={debrief:['debrief'],environment:['breadth','spx'],leadership:['flow'],industries:['flow'],positioning:['cot','indexes'],sentiment:['sentiment'],screener:['stocks'],method:['themes','sectors','context']};
-function routeDataReady(page){return (pageDataNeeds[page]||[]).every(key=>loadedPageData.has(key));}
+const pageDataNeeds={debrief:['debrief'],environment:['breadth','spx'],leadership:['flow'],industries:['flow'],positioning:['cot','indexes'],sentiment:['sentiment','cot'],screener:['stocks'],method:['themes','sectors','context']};
+let sentimentCotUnavailable=false;
+function routeDataReady(page){if(page==="sentiment"&&sentimentCotUnavailable)return loadedPageData.has("sentiment");return (pageDataNeeds[page]||[]).every(key=>loadedPageData.has(key));}
 function publishedBreadthPath(key,path){
  if(key==='cot')return path;
  return typeof location!=='undefined'&&scanLocal()?publishedNEL+path:path;
@@ -1980,7 +1982,10 @@ async function refreshSiteData(force=false){
   await Promise.all((pageDataNeeds[page]||[]).map(async key=>{
    const [path]=pageDataSpecs[key];let update=force||!loadedPageData.has(key);
    if(!update){try{update=await pageDatasetChanged(key,path);}catch{update=true;}}
-   if(update){await loadPageDataset(key,true,force);changed=true;}
+   if(update){
+    try{await loadPageDataset(key,true,force);changed=true;}
+    catch(error){if(page!=="sentiment"||key!=="cot")throw error;}
+   }
   }));
   siteLastChecked=Date.now();
   if(changed&&route===page)render();
@@ -1998,7 +2003,10 @@ async function loadRouteData(page){
  const request=++pageLoadRequest;
  $('#view').innerHTML='<p class="note" role="status">Loading '+escapeHTML(titles[page])+'…</p>';
  const stillHere=()=>request===pageLoadRequest&&route===page;
- try{await Promise.all((pageDataNeeds[page]||[]).map(key=>loadPageDataset(key)));if(stillHere())render();}
+ try{await Promise.all((pageDataNeeds[page]||[]).map(async key=>{
+   try{await loadPageDataset(key);}
+   catch(error){if(page!=="sentiment"||key!=="cot")throw error;sentimentCotUnavailable=true;}
+ }));if(stillHere())render();}
  catch(error){if(stillHere())$('#view').innerHTML='<p class="alert">'+escapeHTML(error.message)+'</p><button data-action="retry-page-load">Retry</button>';}
 }
 async function start(){

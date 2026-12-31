@@ -38,30 +38,71 @@ function epMetrics(pair){
   rankHistory:rolling.map((value,index)=>index>=14?rank(value,rolling.slice(2,index-2).slice(-60)):null)};
 }
 
+const sentPrefs={days:5,filter:'All pairs',sort:'Extremes'};
+function sentimentControls(){
+ const select=(key,label,values)=>'<select aria-label="'+label+'" data-sent="'+key+'">'+values.map(v=>'<option '+(sentPrefs[key]===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ return '<div class="sn-controls">'+select('filter','Filter sentiment',['All pairs','Long tilt','Neutral','Short tilt','With COT','Aligned','Divergent'])+select('sort','Sort pairs',['Extremes','Long first','Short first','Market'])+
+ '<div class="segments">'+[5,10,20].map(n=>'<button data-sn-days="'+n+'" aria-pressed="'+(sentPrefs.days===n)+'" class="'+(sentPrefs.days===n?'active':'')+'">'+n+'D</button>').join('')+'</div></div>';
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-sent]')){sentPrefs[e.target.dataset.sent]=e.target.value;render();}
+});
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-sn-days]');
+ if(button){sentPrefs.days=Number(button.dataset.snDays);render();}
+});
+function sentCOT(p){
+ const proxy={Gold:'GLD',Silver:'SLV',Bitcoin:'IBIT',Ether:'ETHA','Natural gas':'UNG'};
+ const market=cot.markets?.find(m=>m.etf===(proxy[p.stock]||p.stock));
+ if(!market)return null;
+ const [prev,last]=market.history.slice(-2);
+ const a=prev?.participants.large?.net,b=last?.participants.large?.net;
+ if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+ const delta=b-a;
+ const label=!delta?'Unchanged':!p.tilt?'No signal':Math.sign(delta)===p.tilt?'Aligned':'Divergent';
+ return {label,delta,prev,last,a,b,name:market.name};
+}
+function sentLine(p){
+ const rows=p.rankHistory.slice(-sentPrefs.days), x=i=>4+i*128/(rows.length-1||1), y=v=>36-v*.32;
+ let line='';
+ rows.forEach((v,i)=>{
+  if(v===null)return;
+  const prev=rows[i-1],end=i===rows.length-1;
+  if(prev!=null)line+='<path d="M'+x(i-1)+' '+y(prev)+'L'+x(i)+' '+y(v)+'" stroke="'+(end&&prev!==v?(prev>v?'var(--green)':'var(--red)'):'var(--muted)')+'" stroke-width="2"/>';
+  line+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(end?3.5:1.6)+'" fill="'+(end?'currentColor':'var(--muted)')+'"><title>'+p.history.at(i-rows.length).date+' · '+v.toFixed(1)+'</title></circle>';
+ });
+ return '<svg viewBox="0 0 136 40" role="img" aria-label="Inverse ETF percentiles '+rows.map(v=>v?.toFixed(1)??'unavailable').join(', ')+'"><path stroke="var(--line)" stroke-dasharray="3 4" d="M4 20H132"/>'+line+'</svg>';
+}
+function sentRow(p){
+ const c=p.cot,tone=p.tilt>0?'positive':p.tilt<0?'negative':'',esc=escapeHTML;
+ const number=v=>v.toLocaleString('en-US'),change=v=>v==null?'—':(v>0?'+':'')+v.toFixed(1)+'%';
+ const stat=(title,value)=>'<div><small>'+title+'</small>'+value+'</div>';
+ const detail=['long','short'].map(k=>stat(esc(p[k])+' · 10D average','$'+(p[k+'Dollars']/1e6).toFixed(1)+'M · '+number(p[k+'Shares'])+' shares<small>3D vs prior 10D · '+change(p[k+'Growth'])+'</small>')).join('');
+ const ratio=Math.max(p.shortShare,100-p.shortShare)/Math.min(p.shortShare,100-p.shortShare);
+ return '<details class="sn-row"><summary class="sn-grid"><span class="sn-market"><b>'+esc(p.stock)+'</b><small>'+esc(p.long)+' / '+esc(p.short)+' · '+p.leverage+'×</small>'+(p.sharesOnly?.length?'<small style="color:var(--gold)">Shares only · '+esc(p.sharesOnly.join(' / '))+'</small>':'')+'</span>'+
+ '<span class="'+tone+'">'+p.label+'<small>Inverse '+p.shortShare.toFixed(1)+'%</small></span>'+
+ '<span class="'+tone+'">'+(p.percentile?.toFixed(1)??'—')+'<small>Percentile</small></span>'+
+ '<span class="'+tone+'">'+sentLine(p)+'</span>'+
+ '<span class="sn-cot">'+(c?c.label+'<small>COT Δ '+(c.delta>0?'+':'')+number(c.delta)+'</small>':'<small>—</small>')+'</span></summary>'+
+ '<div class="sn-details">'+detail+stat('3D dollar volume dominance',p.side+' · '+ratio.toFixed(2)+'×<small>'+p.streakSide+' led for '+p.streak+' session'+(p.streak===1?'':'s')+'</small>')+
+ stat('Median inverse share', (p.baselineShare?.toFixed(1)??'—')+'%<small>'+p.baselineCount+' prior windows</small>')+
+ (c?'<div class="sn-report">'+esc(c.name)+' · Large speculators, net contracts · '+c.prev.date+' → '+c.last.date+'<br>'+number(c.a)+' → '+number(c.b)+' · Published '+cotRelease(c.last)+'</div>':'')+'</div></details>';
+}
 function etfPositioning(){
- const pairs=etfPositioningData.pairs.map(epMetrics).sort((a,b)=>(b.percentile===null?-1:Math.abs(b.percentile-50))-(a.percentile===null?-1:Math.abs(a.percentile-50)));
- const dollars=n=>'$'+(n/1e6).toFixed(1)+'M', shares=n=>(n/1e6).toFixed(2)+'M';
- const change=n=>n===null?'—':(n>=0?'+':'')+n.toFixed(1)+'%';
- const tone=side=>side==='Long'?'positive':side==='Short'?'negative':'';
- const relative=p=>p.percentile===null?'Insufficient history':p.percentile>=95?'Extreme short activity':p.percentile>=80?'Elevated short activity':p.percentile<=5?'Extreme long activity':p.percentile<=20?'Elevated long activity':'Normal range';
- const relativeTone=p=>p.percentile===null?'':p.percentile>=80?'negative':p.percentile<=20?'positive':'';
- const split=n=>'<div class="ep-split" aria-label="'+(100-n).toFixed(1)+'% long, '+n.toFixed(1)+'% short"><i style="width:'+(100-n)+'%"></i></div>';
- const meter=n=>n===null?'':'<div class="ep-rank" aria-label="Short activity percentile '+n.toFixed(0)+'"><i style="left:'+n+'%"></i></div>';
- const qualification=p=>p.sharesOnly?.length
-   ? '<small class="ep-shares-only" style="color:var(--gold)">Shares only · '+escapeHTML(p.sharesOnly.join(' / '))+'</small>'
-   : '';
- const history=p=>{
-  const maximum=Math.max(...p.history.flatMap(h=>[h.long,h.short]));
-  const prices=p.history.filter(h=>h.price).map(h=>h.price);
-  const high=prices.length?Math.max(...prices.map(v=>v[1])):0, low=prices.length?Math.min(...prices.map(v=>v[2])):0;
-  const pricePosition=value=>100*(value-low)/(high-low||1);
-  const candle=h=>!h.price?'<div class="ep-candle"></div>':(()=>{const [o,hi,lo,c]=h.price;return '<div class="ep-candle '+(c>=o?'up':'down')+'"><i style="bottom:'+pricePosition(lo)+'%;height:'+(pricePosition(hi)-pricePosition(lo))+'%"></i><b style="bottom:'+pricePosition(Math.min(o,c))+'%;height:'+Math.max(1,Math.abs(pricePosition(o)-pricePosition(c)))+'%"></b></div>';})();
-  return '<div class="ep-history"><b>Price · ETF dollar volume · relative short percentile</b><div class="ep-history-key"><span class="positive">Long</span><span class="negative">Short</span><span>Relative short percentile</span></div><div class="ep-history-chart">'+p.history.map((h,index)=>'<div class="ep-day" title="'+h.date+' · Long '+dollars(h.long)+' · Short '+dollars(h.short)+(h.price?' · Underlying close '+h.price[3]:'')+'">'+(prices.length?candle(h):'')+'<div class="ep-day-bars"><i style="height:'+100*h.long/maximum+'%"></i><i style="height:'+100*h.short/maximum+'%"></i></div><div class="ep-day-rank">'+(p.rankHistory[index]===null?'·':Math.round(p.rankHistory[index]))+'</div></div>').join('')+'</div><small>'+p.history[0].date+' – '+p.history.at(-1).date+' · hover for daily prices and volumes'+(!prices.length?' · price unavailable':'')+'</small></div>';
- };
- return '<section class="ep-page"><div class="ep-heading"><div><h2>Sentiment</h2><p class="note">Completed close '+escapeHTML(etfPositioningData.date)+' · '+pairs.length+' liquid pairs · 10D average per side · ≥480K shares or ≥$25M traded</p></div><span class="note">Ranked by distance from the historical median percentile</span></div>'+
- '<div class="ep-summary"><div><small>Elevated short activity · ≥80th</small><strong class="negative">'+pairs.filter(p=>p.percentile!==null&&p.percentile>=80).length+'</strong></div><div><small>Elevated long activity · ≤20th</small><strong class="positive">'+pairs.filter(p=>p.percentile!==null&&p.percentile<=20).length+'</strong></div><div><small>Directional activity building</small><strong>'+pairs.filter(p=>p.building).length+'</strong></div></div>'+
- '<div class="ep-legend"><span class="positive">0–20 · Elevated long</span><span>Between 20th and 80th · Normal range</span><span class="negative">80–100 · Elevated short</span></div>'+
- '<div class="table-box ep-table"><table><thead><tr><th>Underlying / ETFs</th><th>Relative positioning<br><small>Historical short percentile</small></th><th>Dominance<br><small>Latest 3 sessions</small></th><th>Acceleration<br><small>3D vs prior 10D</small></th><th>Persistence<br><small>Daily dominant side</small></th></tr></thead><tbody>'+
- pairs.map(p=>'<tr class="'+(p.percentile!==null&&(p.percentile>=95||p.percentile<=5)?'ep-alert':'')+'"><td><details><summary><b>'+escapeHTML(p.stock)+'</b><small>'+escapeHTML(p.long)+' / '+escapeHTML(p.short)+(p.leverage?' · '+p.leverage+'×':'')+'</small>'+(p.longDollars?'<small>10D avg $ volume '+dollars(p.longDollars)+' / '+dollars(p.shortDollars)+'</small>':'')+'<small>10D shares '+shares(p.longShares)+' / '+shares(p.shortShares)+'</small>'+qualification(p)+'</summary>'+history(p)+'</details></td><td class="ep-relative '+relativeTone(p)+'"><b>'+relative(p)+'</b>'+meter(p.percentile)+'<small>'+(p.percentile===null?'':p.percentile.toFixed(0)+'th percentile · ')+p.baselineCount+' historical windows'+(p.baselineCount<60?' · limited history':'')+'</small><small>'+(p.baselineShare===null?'':'Typical short share '+p.baselineShare.toFixed(1)+'%')+'</small></td><td><b class="'+tone(p.side)+'">'+p.side+' '+(p.side==='Even'?'50/50':(Math.max(p.shortShare,100-p.shortShare)/Math.min(p.shortShare,100-p.shortShare)).toFixed(2)+'×')+'</b>'+split(p.shortShare)+'<small>Long '+(100-p.shortShare).toFixed(1)+'% · Short '+p.shortShare.toFixed(1)+'%</small></td><td><div class="ep-accel"><span>Long <b class="'+(p.longGrowth>=0?'positive':'negative')+'">'+change(p.longGrowth)+'</b></span><span>Short <b class="'+(p.shortGrowth>=0?'negative':'positive')+'">'+change(p.shortGrowth)+'</b></span></div><small class="'+tone(p.building.split(' ')[0])+'">'+p.building+'</small>'+(p.divergence?'<small class="ep-divergence">Price / activity divergence</small>':'')+'</td><td><b class="'+tone(p.streakSide)+'">'+p.streak+'D '+p.streakSide.toLowerCase()+'</b><small>Consecutive sessions</small>'+(p.baselineStreak?'<small>'+p.baselineStreak+'D '+p.baselineSide.toLowerCase()+' vs typical split</small>':'')+'</td></tr>').join('')+
- '</tbody></table></div><p class="note">Each ETF in a 2× or 3× pair must average at least 480,000 shares or $25M traded per day over 10 sessions. “Shares only” identifies ETFs below $25M that pass the share threshold. Each side is ranked by average daily dollar volume. Where both leverage levels qualify, the matched pair with greater combined dollar volume wins. Relative positioning compares the current 3-session short share of dollar volume with up to 60 earlier rolling 3-session windows, excluding overlap. ≥95th and ≤5th percentiles are extreme; fewer than 10 historical windows are insufficient. Acceleration compares average daily dollar volume across the latest 3 sessions and preceding 10. Price divergence highlights a 3-session underlying move of at least 1% while short share shifts at least 5 percentage points in the same direction. Dollar volume is estimated from close × shares traded and serves as a proxy for directional trading activity.</p></section>';
+ const pairs=etfPositioningData.pairs.map(epMetrics);
+ for(const p of pairs){
+  p.tilt=p.percentile===null?0:p.percentile<=20?1:p.percentile>=80?-1:0;
+  p.label=p.percentile===null?'Unranked':p.tilt===1?'Long tilt':p.tilt===-1?'Short tilt':'Neutral';
+  p.cot=sentCOT(p);
+ }
+ const {filter,sort,days}=sentPrefs;
+ const visible=pairs.filter(p=>filter==='All pairs'||p.label===filter||p.cot?.label===filter||(filter==='With COT'&&p.cot));
+ const score=p=>p.percentile===null?Infinity:sort==='Extremes'?-Math.abs(p.percentile-50):sort==='Short first'?-p.percentile:p.percentile;
+ visible.sort((a,b)=>(sort==='Market'?0:score(a)-score(b))||a.stock.localeCompare(b.stock));
+ const counts=['Long tilt','Neutral','Short tilt'].map((label,i)=>'<div>'+label+'<b class="'+['positive','','negative'][i]+'">'+pairs.filter(p=>p.label===label).length+'</b></div>').join('');
+ const date=pairs.find(p=>p.cot)?.cot.last.date;
+ return '<section class="sn"><div class="sn-meta">ETF close · '+etfPositioningData.date+' &nbsp; / &nbsp; COT as of · '+(date||'Unavailable')+'</div><div class="sn-counts">'+counts+'</div>'+
+ '<div class="sn-panel"><div class="sn-grid sn-head"><span>Market · '+visible.length+'</span><span>Sentiment</span><span>Percentile</span><span>'+days+'D trend</span><span>COT comparison</span></div>'+
+ (visible.map(sentRow).join('')||'<p class="empty">No pairs match this filter.</p>')+'</div>'+
+ '<details class="sn-help"><summary>How to read Sentiment</summary><p>The percentile ranks the inverse ETF’s share of three sessions of dollar volume against up to 60 previous windows. A reading of 20 or below means a long tilt, 80 or above a short tilt. Trends use a fixed 0–100 scale. The header changes the number of sessions shown.</p><p>Aligned means large speculators increased their net futures position during a long tilt or reduced it during a short tilt. Divergent means the opposite. Neutral readings have no signal. A dash means no comparable data. TLT uses 30-year Treasury futures as a proxy. ETF activity and futures holdings cover different periods. This comparison uses changes in contracts, separate from the contrarian bias on Positioning.</p><p>Each side must average at least 480,000 shares or $25M daily over 10 sessions. Shares only identifies ETFs below the dollar threshold.</p></details></section>';
 }
