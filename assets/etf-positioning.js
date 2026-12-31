@@ -38,10 +38,10 @@ function epMetrics(pair){
   rankHistory:rolling.map((value,index)=>index>=14?rank(value,rolling.slice(2,index-2).slice(-60)):null)};
 }
 
-const sentPrefs={days:5,filter:'All pairs',sort:'Extremes'};
+const sentPrefs={days:5,filter:'Both tilts',sort:'Extremes'};
 function sentimentControls(){
  const select=(key,label,values)=>'<select aria-label="'+label+'" data-sent="'+key+'">'+values.map(v=>'<option '+(sentPrefs[key]===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
- return '<div class="sn-controls">'+select('filter','Filter sentiment',['All pairs','Long tilt','Neutral','Short tilt','With COT','Aligned','Divergent'])+select('sort','Sort pairs',['Extremes','Long first','Short first','Market'])+
+ return '<div class="sn-controls">'+select('filter','Filter sentiment',['Both tilts','Long tilt','Short tilt','Neutral','All pairs','With COT','Aligned','Divergent'])+select('sort','Sort pairs',['Extremes','Long first','Short first','Market'])+
  '<div class="segments">'+[5,10,20].map(n=>'<button data-sn-days="'+n+'" aria-pressed="'+(sentPrefs.days===n)+'" class="'+(sentPrefs.days===n?'active':'')+'">'+n+'D</button>').join('')+'</div></div>';
 }
 document.addEventListener('change',e=>{
@@ -96,13 +96,26 @@ function etfPositioning(){
   p.cot=sentCOT(p);
  }
  const {filter,sort,days}=sentPrefs;
- const visible=pairs.filter(p=>filter==='All pairs'||p.label===filter||p.cot?.label===filter||(filter==='With COT'&&p.cot));
+ const visible=pairs.filter(p=>filter==='All pairs'||p.label===filter||(p.tilt!==0&&(filter==='Both tilts'||p.cot?.label===filter||(filter==='With COT'&&p.cot))));
  const score=p=>p.percentile===null?Infinity:sort==='Extremes'?-Math.abs(p.percentile-50):sort==='Short first'?-p.percentile:p.percentile;
  visible.sort((a,b)=>(sort==='Market'?0:score(a)-score(b))||a.stock.localeCompare(b.stock));
- const counts=['Long tilt','Neutral','Short tilt'].map((label,i)=>'<div>'+label+'<b class="'+['positive','','negative'][i]+'">'+pairs.filter(p=>p.label===label).length+'</b></div>').join('');
+ const benchmarks=new Set(['SPY','QQQ','IWM','DIA','XLK','Semiconductors','FXI','TLT','Natural gas','Gold','Silver','Gold miners','XLF','XLE','XLRE','XBI','Bitcoin','Ether','USO','GLD','SLV','UNG','IBIT','ETHA','XLY','XLP','XLU','XLV','XLI','XLB','XLC','VIX']);
+ const market=p=>benchmarks.has(p.stock)||/\b(index|futures|treasury)\b/i.test(p.stock);
+ function group(rows,isMarket){
+  const list=rows.filter(p=>market(p)===isMarket);
+  if(!list.length)return '';
+  const name=isMarket?'Markets &amp; commodities':'Individual stocks';
+  return '<div class="sn-panel '+(isMarket?'sn-markets':'sn-stocks')+'"><div class="sn-grid sn-head"><span>'+name+' · '+list.length+'</span><span>Sentiment</span><span>Percentile</span><span>'+days+'D trend</span><span>COT comparison</span></div>'+list.map(sentRow).join('')+'</div>';
+ }
+ const order=sort==='Short first'?['Short tilt','Long tilt']:['Long tilt','Short tilt'];
+ const sections=[...order,'Neutral','Unranked'].map(label=>{
+  const rows=visible.filter(p=>p.label===label);
+  if(!rows.length)return '';
+  const tone=rows[0].tilt>0?'positive':rows[0].tilt<0?'negative':'';
+  return '<section class="sn-section"><h2 class="'+tone+'">'+label+' <span>'+rows.length+'</span></h2>'+group(rows,false)+group(rows,true)+'</section>';
+ }).join('');
  const date=pairs.find(p=>p.cot)?.cot.last.date;
- return '<section class="sn"><div class="sn-meta">ETF close · '+etfPositioningData.date+' &nbsp; / &nbsp; COT as of · '+(date||'Unavailable')+'</div><div class="sn-counts">'+counts+'</div>'+
- '<div class="sn-panel"><div class="sn-grid sn-head"><span>Market · '+visible.length+'</span><span>Sentiment</span><span>Percentile</span><span>'+days+'D trend</span><span>COT comparison</span></div>'+
- (visible.map(sentRow).join('')||'<p class="empty">No pairs match this filter.</p>')+'</div>'+
+ return '<section class="sn"><div class="sn-meta">ETF close · '+etfPositioningData.date+' &nbsp; / &nbsp; COT as of · '+(date||'Unavailable')+'</div>'+
+ (sections||'<p class="empty">No pairs match this filter.</p>')+
  '<details class="sn-help"><summary>How to read Sentiment</summary><p>The percentile ranks the inverse ETF’s share of three sessions of dollar volume against up to 60 previous windows. A reading of 20 or below means a long tilt, 80 or above a short tilt. Trends use a fixed 0–100 scale. The header changes the number of sessions shown.</p><p>Aligned means large speculators increased their net futures position during a long tilt or reduced it during a short tilt. Divergent means the opposite. Neutral readings have no signal. A dash means no comparable data. TLT uses 30-year Treasury futures as a proxy. ETF activity and futures holdings cover different periods. This comparison uses changes in contracts, separate from the contrarian bias on Positioning.</p><p>Each side must average at least 480,000 shares or $25M daily over 10 sessions. Shares only identifies ETFs below the dollar threshold.</p></details></section>';
 }
